@@ -2,7 +2,7 @@
 
 Conecta el correo de **cualquier hosting** con Claude. Si tu hosting tiene webmail (cPanel, Plesk, DirectAdmin, Roundcube, Zimbra...), tiene IMAP y SMTP, y eso es todo lo que este servidor MCP necesita.
 
-Hecho por [Level Up Peru](https://github.com/leveluperu). Gratis y de código abierto (MIT).
+Hecho por [Level Up Peru](https://github.com/leveluperu-dev). Gratis y de código abierto (MIT).
 
 ## Qué puedes pedirle a Claude
 
@@ -47,7 +47,7 @@ Abre *Configuración → Desarrollador → Editar configuración* y agrega:
   "mcpServers": {
     "webmail": {
       "command": "npx",
-      "args": ["-y", "github:leveluperu/webmail-mcp"],
+      "args": ["-y", "github:leveluperu-dev/webmail-mcp"],
       "env": {
         "MAIL_USER": "tu@tudominio.com",
         "MAIL_PASSWORD": "tu-contraseña-de-correo"
@@ -65,7 +65,7 @@ Reinicia Claude Desktop. Verás las herramientas de `webmail` disponibles.
 claude mcp add webmail \
   -e MAIL_USER=tu@tudominio.com \
   -e MAIL_PASSWORD=tu-contraseña-de-correo \
-  -- npx -y github:leveluperu/webmail-mcp
+  -- npx -y github:leveluperu-dev/webmail-mcp
 ```
 
 ## Configuración
@@ -121,7 +121,7 @@ Las funciones de cPanel son solo de lectura.
 Cualquier agencia o proveedor de hosting puede ofrecer el conector por URL a sus clientes. Necesitas un servidor con Node.js 18+ y **HTTPS** (un VPS, o cPanel con *Setup Node.js App*).
 
 ```bash
-git clone https://github.com/leveluperu/webmail-mcp.git
+git clone https://github.com/leveluperu-dev/webmail-mcp.git
 cd webmail-mcp
 npm install --omit=dev
 MCP_SECRET="una-cadena-aleatoria-de-al-menos-32-caracteres" PUBLIC_URL="https://mcp.tudominio.com" PORT=3000 npm run http
@@ -160,7 +160,7 @@ Quien aloja el conector ve pasar el tráfico de correo de sus usuarios: ofrécel
 
 ## Contribuir
 
-Las ideas, reportes y pull requests son bienvenidos en [Issues](https://github.com/leveluperu/webmail-mcp/issues).
+Las ideas, reportes y pull requests son bienvenidos en [Issues](https://github.com/leveluperu-dev/webmail-mcp/issues).
 
 ## Licencia
 
