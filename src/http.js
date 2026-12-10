@@ -156,7 +156,11 @@ async function handleMcp(req, res, token) {
   await assertPublicHost(config.imap.host);
   // Sin estado: cada petición crea su servidor y no queda nada en memoria.
   const server = buildServer(config);
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    // Respuesta JSON simple: funciona mejor detrás de Apache/Passenger que el streaming.
+    enableJsonResponse: true,
+  });
   res.on('close', () => {
     transport.close().catch(() => {});
     server.close().catch(() => {});

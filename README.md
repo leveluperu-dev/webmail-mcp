@@ -127,7 +127,25 @@ npm install --omit=dev
 MCP_SECRET="una-cadena-aleatoria-de-al-menos-32-caracteres" PUBLIC_URL="https://mcp.tudominio.com" PORT=3000 npm run http
 ```
 
-En cPanel, el archivo de inicio de la aplicación es `src/http.js`.
+### En cPanel, paso a paso
+
+Tu hosting debe tener **Setup Node.js App** (sección *Software*). Si no aparece, pídelo a tu proveedor o usa un VPS.
+
+1. **Subdominio:** en *Dominios* crea uno, por ejemplo `mcp.tudominio.com`, y comprueba que tenga certificado SSL (*SSL/TLS Status → Run AutoSSL*).
+2. **Código:** en *Git Version Control → Create*, clona `https://github.com/leveluperu-dev/webmail-mcp.git` en una carpeta **fuera** de `public_html`, por ejemplo `webmail-mcp`.
+3. **Aplicación:** en *Setup Node.js App → Create Application*:
+   - Node.js version: 18 o superior (recomendado 20+)
+   - Application mode: `Production`
+   - Application root: `webmail-mcp`
+   - Application URL: `mcp.tudominio.com`
+   - Application startup file: `app.cjs`
+4. **Variables de entorno** (en la misma pantalla): `MCP_SECRET` (32+ caracteres aleatorios), `PUBLIC_URL` (`https://mcp.tudominio.com`) y, si quieres, `BRAND_NAME`.
+5. Pulsa **Run NPM Install** y luego **Restart**.
+6. Abre `https://mcp.tudominio.com/health`: debe responder `{"ok":true}`. La página para crear URLs está en `https://mcp.tudominio.com/`.
+
+Para generar un `MCP_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Guárdalo: si lo pierdes o lo cambias, todas las URLs emitidas dejan de funcionar.
+
+Para actualizar: *Git Version Control → Manage → Pull*, y luego *Restart* en la aplicación.
 
 | Variable | Para qué sirve |
 |---|---|
