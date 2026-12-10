@@ -1,0 +1,187 @@
+// Modo alojado: un servidor HTTP que da a cada usuario una URL personal para
+// añadir como conector en Claude, sin instalar nada.
+//
+//   GET  /                 página para crear la URL personal
+//   POST /crear            valida el buzón y devuelve la URL
+//   POST /c/<token>/mcp    endpoint MCP (Streamable HTTP, sin estado)
+//
+// Debe publicarse siempre detrás de HTTPS.
+import http from 'node:http';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { loadConfig } from './config.js';
+import { buildServer } from './server.js';
+import { listFolders } from './mail.js';
+import { sealToken, openToken } from './token.js';
+import { renderPage } from './page.js';
+
+const SECRET = process.env.MCP_SECRET || '';
+const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const ALLOW_PRIVATE = process.env.ALLOW_PRIVATE_HOSTS === 'true';
+const MAX_BODY = 1024 * 1024;
+
+if (SECRET.length < 32) {
+  console.error('Define MCP_SECRET con al menos 32 caracteres aleatorios antes de arrancar.');
+  process.exit(1);
+}
+
+function configFromToken(data) {
+  // Los puertos y TLS pueden fijarse a nivel de servidor; el resto viene del token.
+  const { IMAP_PORT, IMAP_SECURE, SMTP_PORT, SMTP_SECURE, MAIL_TLS_REJECT_UNAUTHORIZED } = process.env;
+  return loadConfig({
+    IMAP_PORT, IMAP_SECURE, SMTP_PORT, SMTP_SECURE, MAIL_TLS_REJECT_UNAUTHORIZED,
+    MAIL_USER: data.u,
+    MAIL_PASSWORD: data.p,
+    MAIL_HOST: data.h || '',
+    MAIL_FROM_NAME: data.n || '',
+    MAIL_READ_ONLY: data.r ? 'true' : 'false',
+  });
+}
+
+function isPrivateAddress(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === '::1' || v6 === '::' || v6.startsWith('fc') || v6.startsWith('fd') ||
+    v6.startsWith('fe80') || v6.startsWith('::ffff:');
+}
+
+// Evita que el servidor se use para alcanzar equipos de la red interna.
+async function assertPublicHost(host) {
+  if (ALLOW_PRIVATE) return;
+  const addresses = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true });
+  if (!addresses.length || addresses.some((a) => isPrivateAddress(a.address))) {
+    throw new Error(`El servidor de correo "${host}" no es una dirección pública válida.`);
+  }
+}
+
+// Límite simple por IP para la creación de URLs (frena pruebas de contraseñas).
+const attempts = new Map();
+function rateLimited(ip) {
+  const now = Date.now();
+  const recent = (attempts.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
+  recent.push(now);
+  attempts.set(ip, recent);
+  if (attempts.size > 5000) attempts.clear();
+  return recent.length > 10;
+}
+
+function clientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  return (forwarded ? String(forwarded).split(',')[0].trim() : '') || req.socket.remoteAddress || '';
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(new Error('Petición demasiado grande.'));
+        req.destroy();
+      } else chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function send(res, status, body, type = 'application/json') {
+  res.writeHead(status, {
+    'Content-Type': `${type}; charset=utf-8`,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+function baseUrl(req) {
+  if (PUBLIC_URL) return PUBLIC_URL;
+  const proto = req.headers['x-forwarded-proto'] || 'http';
+  return `${proto}://${req.headers.host}`;
+}
+
+async function handleCreate(req, res) {
+  if (rateLimited(clientIp(req))) {
+    return send(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
+  }
+  let input;
+  try {
+    input = JSON.parse(await readBody(req));
+  } catch {
+    return send(res, 400, { error: 'Datos no válidos.' });
+  }
+  const email = String(input.email || '').trim();
+  const password = String(input.password || '');
+  const host = String(input.host || '').trim();
+  if (!email.includes('@') || !password) {
+    return send(res, 400, { error: 'Indica tu correo y tu contraseña.' });
+  }
+  const data = { u: email, p: password, h: host, n: String(input.name || '').trim(), r: input.readOnly ? 1 : 0 };
+  const config = configFromToken(data);
+  try {
+    await assertPublicHost(config.imap.host);
+    // Solo se entrega la URL si el buzón acepta esas credenciales.
+    await listFolders(config);
+  } catch (err) {
+    const reason = err?.authenticationFailed
+      ? 'El servidor de correo rechazó el usuario o la contraseña.'
+      : `No se pudo conectar con ${config.imap.host}: ${err.message}`;
+    return send(res, 400, { error: reason });
+  }
+  send(res, 200, { url: `${baseUrl(req)}/c/${sealToken(SECRET, data)}/mcp`, host: config.imap.host });
+}
+
+async function handleMcp(req, res, token) {
+  const data = openToken(SECRET, token);
+  if (!data) return send(res, 401, { error: 'URL de conexión no válida. Genera una nueva.' });
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return send(res, 405, { jsonrpc: '2.0', error: { code: -32000, message: 'Método no permitido.' }, id: null });
+  }
+  let body;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch {
+    return send(res, 400, { jsonrpc: '2.0', error: { code: -32700, message: 'JSON no válido.' }, id: null });
+  }
+  const config = configFromToken(data);
+  await assertPublicHost(config.imap.host);
+  // Sin estado: cada petición crea su servidor y no queda nada en memoria.
+  const server = buildServer(config);
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on('close', () => {
+    transport.close().catch(() => {});
+    server.close().catch(() => {});
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body);
+}
+
+const httpServer = http.createServer(async (req, res) => {
+  try {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    const mcp = pathname.match(/^\/c\/([A-Za-z0-9_-]+)\/mcp\/?$/);
+    if (mcp) return await handleMcp(req, res, mcp[1]);
+    if (pathname === '/' && req.method === 'GET') return send(res, 200, renderPage(), 'text/html');
+    if (pathname === '/crear' && req.method === 'POST') return await handleCreate(req, res);
+    if (pathname === '/health') return send(res, 200, { ok: true });
+    send(res, 404, { error: 'No encontrado.' });
+  } catch (err) {
+    // Nunca se registran URLs ni cuerpos: contienen credenciales.
+    console.error('Error interno:', err?.message);
+    if (!res.headersSent) send(res, 500, { error: 'Error interno.' });
+    else res.end();
+  }
+});
+
+httpServer.listen(PORT, () => {
+  console.error(`webmail-mcp (modo alojado) escuchando en el puerto ${PORT}`);
+});

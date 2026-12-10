@@ -2,7 +2,7 @@
 // Las credenciales nunca salen de la máquina del usuario: el servidor MCP
 // corre en local y habla directo con el hosting por IMAP/SMTP.
 
-const env = process.env;
+
 
 function bool(value, fallback) {
   if (value === undefined || value === '') return fallback;
@@ -14,7 +14,7 @@ function int(value, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export function loadConfig() {
+export function loadConfig(env = process.env) {
   const user = env.MAIL_USER || '';
   const password = env.MAIL_PASSWORD || '';
   const domain = user.includes('@') ? user.split('@')[1] : '';

@@ -1,10 +1,11 @@
 {
   "name": "webmail-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Servidor MCP que conecta el correo de cualquier hosting (cPanel, Plesk, DirectAdmin: IMAP/SMTP) con Claude.",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "http": "node src/http.js"
   },
   "keywords": [
     "mcp",

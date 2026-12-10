@@ -11,7 +11,22 @@ Hecho por [Level Up Peru](https://github.com/leveluperu). Gratis y de código ab
 - "Mueve todas las facturas de noviembre a la carpeta Contabilidad."
 - "¿Qué cuentas de correo del hosting están por llenar su cuota?" (con cPanel)
 
-## Cómo funciona
+## Dos maneras de conectarte
+
+| | Instalado en tu equipo | Por URL (sin instalar) |
+|---|---|---|
+| **Para quién** | Programadores y quien quiera control total | Cualquiera que use Claude |
+| **Funciona en** | Claude Desktop y Claude Code | Cualquier Claude que acepte conectores personalizados |
+| **Tus correos pasan por** | Solo tu equipo y tu hosting | El servidor que aloja el conector |
+| **Qué necesitas** | Node.js | Solo pegar una URL |
+
+### Por URL
+
+Abre la página del conector que te indique quien lo aloja (Level Up Peru o tu propio servidor, ver [Alojar tu propio conector](#alojar-tu-propio-conector)), escribe tu correo y contraseña, y copia tu URL personal. En Claude: *Configuración → Conectores → Añadir conector personalizado* y pega la URL.
+
+Esa URL es una llave de tu buzón: no la compartas. Tu contraseña va cifrada dentro de ella y el servidor no la guarda. Para anularla, cambia la contraseña de tu correo.
+
+### Instalado en tu equipo
 
 ```
 Claude (en tu equipo)  ──>  webmail-mcp (en tu equipo)  ──IMAP/SMTP──>  tu hosting
@@ -19,7 +34,7 @@ Claude (en tu equipo)  ──>  webmail-mcp (en tu equipo)  ──IMAP/SMTP─�
 
 El servidor corre **en tu propia máquina**. Tu contraseña y tus correos van directo de tu equipo a tu hosting: no pasan por ningún servidor de Level Up Peru ni de terceros. No hay cuenta que crear, ni telemetría, ni costo.
 
-## Instalación
+## Instalación local
 
 Necesitas [Node.js 18 o superior](https://nodejs.org).
 
@@ -101,9 +116,38 @@ Las funciones de cPanel son solo de lectura.
 | `cpanel_list_email_accounts` | Cuentas de correo con uso de disco y cuota |
 | `cpanel_list_forwarders` | Reenvíos configurados |
 
+## Alojar tu propio conector
+
+Cualquier agencia o proveedor de hosting puede ofrecer el conector por URL a sus clientes. Necesitas un servidor con Node.js 18+ y **HTTPS** (un VPS, o cPanel con *Setup Node.js App*).
+
+```bash
+git clone https://github.com/leveluperu/webmail-mcp.git
+cd webmail-mcp
+npm install --omit=dev
+MCP_SECRET="una-cadena-aleatoria-de-al-menos-32-caracteres" PUBLIC_URL="https://mcp.tudominio.com" PORT=3000 npm run http
+```
+
+En cPanel, el archivo de inicio de la aplicación es `src/http.js`.
+
+| Variable | Para qué sirve |
+|---|---|
+| `MCP_SECRET` | Clave con la que se cifran las URLs (obligatoria, 32+ caracteres). Si la cambias, todas las URLs emitidas dejan de funcionar |
+| `PUBLIC_URL` | Dirección pública del servicio, con `https://` |
+| `PORT` | Puerto local (por defecto `3000`) |
+| `BRAND_NAME` | Nombre que aparece en la página |
+
+Cómo está protegido:
+
+- No hay base de datos: los datos de cada buzón van cifrados (AES-256-GCM) dentro de la URL del usuario y solo se descifran en memoria durante cada consulta.
+- Solo funcionan URLs emitidas por tu servidor, y solo se emiten tras comprobar que el buzón acepta la contraseña.
+- La creación de URLs está limitada por IP y no se permiten servidores de correo en redes privadas.
+- No se registran URLs ni contenidos. Configura tu proxy (nginx, Apache) para **no guardar las rutas `/c/...` en los logs de acceso**, porque contienen la llave.
+
+Quien aloja el conector ve pasar el tráfico de correo de sus usuarios: ofrécelo solo con HTTPS y cuida `MCP_SECRET` como una contraseña maestra.
+
 ## Seguridad
 
-- Las credenciales se quedan en tu equipo, en la configuración de Claude.
+- En modo local, las credenciales se quedan en tu equipo, en la configuración de Claude.
 - Usa `MAIL_READ_ONLY=true` si solo quieres que Claude lea.
 - Claude te pide aprobación antes de usar cada herramienta; revisa destinatario y texto antes de aprobar un envío.
 - Los correos que recibes son contenido de terceros: no apruebes acciones que un correo "le pida" a Claude.
@@ -111,7 +155,8 @@ Las funciones de cPanel son solo de lectura.
 ## Limitaciones actuales
 
 - No descarga adjuntos ni los envía (solo los lista).
-- Funciona con clientes que ejecutan servidores MCP locales (Claude Desktop, Claude Code). No es un conector remoto para claude.ai en el navegador.
+- Las funciones de cPanel solo están en el modo local.
+- El modo por URL usa una URL secreta en lugar de inicio de sesión OAuth.
 
 ## Contribuir
 
