@@ -4,14 +4,54 @@ import { cpanelConfigured } from './config.js';
 import * as mail from './mail.js';
 import * as cpanel from './cpanel.js';
 
-// Crea un servidor MCP con las herramientas de un buzón concreto.
-export function buildServer(config) {
-const server = new McpServer({ name: 'webmail-mcp', version: '0.2.0' });
+// Crea un servidor MCP con las herramientas de uno o varios buzones.
+// Con un solo buzón todo funciona como siempre; con varios, cada herramienta
+// acepta "account" para elegir desde cuál trabajar.
+export function buildServer(input) {
+const accounts = Array.isArray(input) ? input : [input];
+const config = accounts[0];
+const multi = accounts.length > 1;
+const names = accounts.map((a) => a.user);
+const server = new McpServer(
+  { name: 'webmail-mcp', version: '0.5.0' },
+  multi
+    ? { instructions: `Hay ${accounts.length} cuentas de correo conectadas: ${names.join(', ')}. Usa el parámetro "account" para elegir la cuenta. Para leer, si se omite se usa ${names[0]}. Para enviar o guardar borradores es obligatorio indicarla: si el usuario no dijo desde cuál, pregúntale.` }
+    : undefined
+);
+
+const accountArg = multi
+  ? { account: z.string().optional().describe(`Cuenta de correo a usar: ${names.join(', ')}. Para leer, si se omite se usa ${names[0]}.`) }
+  : {};
+
+// Elige la cuenta pedida (correo completo o una parte que identifique solo a una).
+function pick(wanted, { write = false, explicit = false } = {}) {
+  let account = accounts[0];
+  const want = String(wanted || '').trim().toLowerCase();
+  if (multi && want) {
+    const exact = accounts.filter((a) => a.user.toLowerCase() === want);
+    const partial = exact.length ? exact : accounts.filter((a) => a.user.toLowerCase().includes(want));
+    if (partial.length !== 1) throw new Error(`No se reconoce la cuenta "${wanted}". Cuentas conectadas: ${names.join(', ')}.`);
+    [account] = partial;
+  } else if (multi && explicit) {
+    throw new Error(`Indica en "account" desde qué cuenta hacerlo (${names.join(', ')}). Si el usuario no lo dijo, pregúntale.`);
+  }
+  if (write && account.readOnly) throw new Error(`La cuenta ${account.user} está conectada en solo lectura.`);
+  return account;
+}
+
+// Ejecuta una función de correo sobre la cuenta elegida.
+const on = (fn, options) => async (args = {}) => {
+  const { account, ...rest } = args;
+  const chosen = pick(account, options);
+  const result = await fn(chosen, rest);
+  return multi ? { account: chosen.user, result } : result;
+};
 
 // Envuelve cada herramienta: devuelve JSON y convierte errores en mensajes
 // claros, sin exponer nunca la contraseña.
 function tool(name, description, inputSchema, handler, annotations = {}) {
-  server.registerTool(name, { description, inputSchema, annotations }, async (args) => {
+  const schema = name.startsWith('cpanel_') || name === 'list_accounts' ? inputSchema : { ...accountArg, ...inputSchema };
+  server.registerTool(name, { description, inputSchema: schema, annotations }, async (args) => {
     try {
       const result = await handler(args);
       return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
@@ -42,11 +82,21 @@ const uidArg = z.number().int().positive().describe('UID del correo, tal como lo
 
 const READ = { readOnlyHint: true };
 
+if (multi) {
+  tool(
+    'list_accounts',
+    'Lista las cuentas de correo conectadas y si cada una permite enviar o es de solo lectura.',
+    {},
+    () => accounts.map((a, i) => ({ account: a.user, access: a.readOnly ? 'solo lectura' : 'completo', default_for_reading: i === 0 })),
+    READ
+  );
+}
+
 tool(
   'list_folders',
   'Lista las carpetas del buzón (INBOX, Enviados, Papelera...) con el total de correos y los no leídos.',
   {},
-  () => mail.listFolders(config),
+  on((c) => mail.listFolders(c)),
   READ
 );
 
@@ -64,7 +114,7 @@ tool(
     unread_only: z.boolean().default(false).describe('Solo no leídos'),
     limit: z.number().int().min(1).max(100).default(20).describe('Máximo de correos a devolver'),
   },
-  (args) => mail.searchEmails(config, args),
+  on(mail.searchEmails),
   READ
 );
 
@@ -77,11 +127,11 @@ tool(
     max_chars: z.number().int().min(500).max(200000).default(20000).describe('Límite de caracteres del cuerpo'),
     mark_as_read: z.boolean().default(false).describe('Marcar como leído al abrirlo'),
   },
-  (args) => mail.readEmail(config, args),
+  on(mail.readEmail),
   READ
 );
 
-if (!config.readOnly) {
+if (accounts.some((a) => !a.readOnly)) {
   const composeArgs = {
     to: z.string().describe('Destinatarios separados por coma'),
     subject: z.string().describe('Asunto'),
@@ -97,7 +147,7 @@ if (!config.readOnly) {
     'send_email',
     'Envía un correo desde la cuenta configurada y guarda copia en Enviados. Confirma con el usuario el destinatario y el texto antes de usarla.',
     composeArgs,
-    (args) => mail.sendEmail(config, args),
+    on(mail.sendEmail, { write: true, explicit: true }),
     { destructiveHint: false, openWorldHint: true }
   );
 
@@ -105,7 +155,7 @@ if (!config.readOnly) {
     'save_draft',
     'Guarda un borrador en la carpeta Borradores sin enviarlo.',
     { ...composeArgs, to: z.string().default('').describe('Destinatarios separados por coma') },
-    (args) => mail.saveDraft(config, args)
+    on(mail.saveDraft, { write: true, explicit: true })
   );
 
   tool(
@@ -117,21 +167,21 @@ if (!config.readOnly) {
       read: z.boolean().optional().describe('true = leído, false = no leído'),
       flagged: z.boolean().optional().describe('true = destacado, false = quitar destacado'),
     },
-    (args) => mail.markEmail(config, args)
+    on(mail.markEmail, { write: true })
   );
 
   tool(
     'move_email',
     'Mueve un correo a otra carpeta (usa list_folders para ver las rutas exactas).',
     { folder: folderArg, uid: uidArg, destination: z.string().describe('Ruta de la carpeta destino') },
-    (args) => mail.moveEmail(config, args)
+    on(mail.moveEmail, { write: true })
   );
 
   tool(
     'trash_email',
     'Mueve un correo a la papelera. No borra de forma permanente.',
     { folder: folderArg, uid: uidArg },
-    (args) => mail.trashEmail(config, args),
+    on(mail.trashEmail, { write: true }),
     { destructiveHint: true }
   );
 }

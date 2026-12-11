@@ -84,7 +84,7 @@ function rateLimited(ip) {
   recent.push(now);
   attempts.set(ip, recent);
   if (attempts.size > 5000) attempts.clear();
-  return recent.length > 10;
+  return recent.length > 20;
 }
 
 function clientIp(req) {
@@ -213,6 +213,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const sha = (v) => crypto.createHash('sha256').update(v).digest('base64url');
 const ACCESS_TTL = 60 * 60; // 1 hora; la app renueva sola con el refresh token
 const CODE_TTL = 5 * 60;
+const MAX_ACCOUNTS = 8; // correos por conector
 const usedCodes = new Map(); // huella del código -> vencimiento (un solo uso)
 
 function oauthMetadata(base) {
@@ -332,18 +333,36 @@ async function handleAuthorize(req, res, url) {
     hidden: auth.hidden,
     ...extra,
   });
-  if (!isPost) return send(res, 200, view(), 'text/html', htmlHeaders());
+  // Correos ya comprobados en esta misma ventana: viajan cifrados en el formulario.
+  const carried = openToken(SECRET, form.acc || '');
+  let accounts = carried && carried.t === 'ac' && carried.e > now() && Array.isArray(carried.l) ? carried.l : [];
+  const page = (status, extra = {}) => send(res, status, view({
+    added: accounts.map((a) => ({ email: a.u, readOnly: Boolean(a.r) })),
+    hidden: { ...auth.hidden, acc: accounts.length ? sealToken(SECRET, { t: 'ac', l: accounts, e: now() + 30 * 60 }) : '' },
+    ...extra,
+  }), 'text/html', htmlHeaders());
+  if (!isPost) return page(200);
 
+  const step = ['finish', 'more', 'done'].includes(form.step) ? form.step : 'finish';
   const values = { email: String(form.email || '').trim(), host: String(form.host || '').trim(), name: String(form.name || '').trim(), readOnly: Boolean(form.readOnly) };
-  if (rateLimited(clientIp(req))) {
-    return send(res, 429, view({ values, error: 'Demasiados intentos. Espera unos minutos y vuelve a probar.' }), 'text/html', htmlHeaders());
+  if (step === 'done' && !accounts.length) return page(400, { values, error: 'Agrega al menos un correo para continuar.' });
+  if (step !== 'done') {
+    if (rateLimited(clientIp(req))) return page(429, { values, error: 'Demasiados intentos. Espera unos minutos y vuelve a probar.' });
+    const same = (a) => a.u.toLowerCase() === values.email.toLowerCase();
+    if (!accounts.some(same) && accounts.length >= MAX_ACCOUNTS) {
+      return page(400, { values, error: `Puedes conectar hasta ${MAX_ACCOUNTS} correos en un mismo conector.` });
+    }
+    const result = await checkMailbox({ ...values, password: form.password });
+    if (!result.data) {
+      const focus = result.code === 'host' ? 'host' : result.code === 'auth' ? 'password' : 'email';
+      return page(400, { values, error: result.error, focus });
+    }
+    // Si repite un correo, se queda con los datos más recientes.
+    accounts = [...accounts.filter((a) => !same(a)), result.data];
+    if (step === 'more') return page(200, { notice: `${result.data.u} quedó agregado. Escribe el siguiente correo.` });
   }
-  const result = await checkMailbox({ ...values, password: form.password });
-  if (!result.data) {
-    const focus = result.code === 'host' ? 'host' : result.code === 'auth' ? 'password' : 'email';
-    return send(res, 400, view({ values, error: result.error, focus }), 'text/html', htmlHeaders());
-  }
-  const code = sealToken(SECRET, { t: 'co', d: result.data, ch: q.code_challenge, ci: sha(q.client_id), ru: auth.redirectUri, e: now() + CODE_TTL });
+  const data = accounts.length === 1 ? accounts[0] : accounts;
+  const code = sealToken(SECRET, { t: 'co', d: data, ch: q.code_challenge, ci: sha(q.client_id), ru: auth.redirectUri, e: now() + CODE_TTL });
   const back = new URL(auth.redirectUri);
   back.searchParams.set('code', code);
   if (q.state) back.searchParams.set('state', q.state);
@@ -420,10 +439,11 @@ async function runMcp(req, res, data) {
   } catch {
     return send(res, 400, { jsonrpc: '2.0', error: { code: -32700, message: 'JSON no válido.' }, id: null });
   }
-  const config = configFromToken(data);
-  await assertPublicHost(config.imap.host);
+  // Una credencial puede llevar un buzón o varios.
+  const configs = (Array.isArray(data) ? data : [data]).map(configFromToken);
+  for (const c of configs) await assertPublicHost(c.imap.host);
   // Sin estado: cada petición crea su servidor y no queda nada en memoria.
-  const server = buildServer(config);
+  const server = buildServer(configs.length > 1 ? configs : configs[0]);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     // Respuesta JSON simple: funciona mejor detrás de Apache/Passenger que el streaming.

@@ -115,6 +115,11 @@ const CSS = `
   .facts li { padding-left:24px; position:relative; color:var(--muted); font-size:.85rem; }
   .facts li::before { content:'✓'; position:absolute; left:0; color:var(--ok); font-weight:800; }
   .facts a { color:var(--accent); }
+  .added { border:1px solid var(--ok); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:.9rem; }
+  .added b { color:var(--ok); } .added ul { list-style:none; margin:6px 0 0; padding:0; color:var(--text); }
+  .added li::before { content:'✓ '; color:var(--ok); font-weight:800; } .added span { color:var(--muted); font-size:.8rem; }
+  .okmsg { color:var(--ok); font-size:.9rem; margin:0 0 12px; }
+  #f .error { margin-top:14px; } #f .error + button { margin-top:14px; }
 `;
 
 function shell({ title, body, script = '', nav = true, index = false, description = DESCRIPTION }) {
@@ -148,25 +153,28 @@ export function renderPage(mcpUrl) {
   <div class="cols">
   <section class="info">
     <ol class="steps">
-      <li><span><b>Copia la dirección del conector</b>No contiene nada tuyo. Si vas a conectar varios correos, usa una dirección distinta para cada uno.</span></li>
+      <li><span><b>Copia la dirección del conector</b>Es la misma para todos y no contiene nada tuyo.</span></li>
       <li><span><b>Añádela en Claude</b>No se pega en el chat: va en los ajustes.<br><span class="path">Configuración → Conectores → Añadir conector personalizado</span></span></li>
-      <li><span><b>Inicia sesión desde Claude</b>Al conectar, Claude abre la ventana de inicio de sesión de tu correo. Ahí eliges si das acceso completo o solo lectura.</span></li>
-      <li><span><b>Pídele lo que necesites</b>«¿Qué correos sin leer tengo?» · «Arma la propuesta para Ana y envíasela» · «Déjame un borrador de respuesta».</span></li>
+      <li><span><b>Inicia sesión desde Claude</b>Al conectar, Claude abre la ventana de inicio de sesión de tu correo. Ahí agregas uno o varios correos y eliges, para cada uno, acceso completo o solo lectura.</span></li>
+      <li><span><b>Pídele lo que necesites</b>«¿Qué correos sin leer tengo?» · «Arma la propuesta para Ana y envíasela desde ventas@» · «Déjame un borrador de respuesta».</span></li>
     </ol>
   </section>
 
   <section class="formcol">
     <div class="card">
       <h2>Dirección del conector</h2>
-      <p class="mini">Un conector por cada correo. ¿Tienes más de uno? Usa una dirección distinta para cada uno.</p>
-      ${[['Correo 1', ''], ['Correo 2', '/2'], ['Correo 3', '/3']].map(([label, suffix], i) => `<label for="u${i}">${label}</label>
-      <div class="url"><input id="u${i}" class="u" readonly value="${esc(mcpUrl + suffix)}"><button class="c" type="button" data-for="u${i}">Copiar</button></div>`).join('\n      ')}
-      <small>¿Más de tres? Sigue con /4, /5… o usa un nombre propio, por ejemplo ${esc(mcpUrl)}/ventas.</small>
+      <div class="url"><input id="u0" class="u" readonly value="${esc(mcpUrl)}" aria-label="Dirección del conector"><button class="c" type="button" data-for="u0">Copiar</button></div>
+      <small>Sirve para uno o varios correos: al iniciar sesión puedes agregar todos los que quieras.</small>
       <ol class="next">
         <li>Abre <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Configuración → Conectores</a> en Claude.</li>
-        <li>Elige <b>Añadir conector personalizado</b>, pega la dirección y ponle un nombre que reconozcas (por ejemplo «Correo ventas»).</li>
-        <li>Pulsa <b>Conectar</b> e inicia sesión con el correo que corresponde a esa dirección.</li>
+        <li>Elige <b>Añadir conector personalizado</b>, pega la dirección y ponle un nombre (por ejemplo «Mi correo»).</li>
+        <li>Pulsa <b>Conectar</b> e inicia sesión con tu correo. ¿Tienes más? Pulsa <b>Conectar y agregar otro correo</b>.</li>
       </ol>
+      <details id="adv">
+        <summary>¿Prefieres un conector separado por cada correo?</summary>
+        <p class="mini" style="margin-top:8px">También se puede. Claude no acepta la misma dirección dos veces, así que agrégale un número o un nombre al final:</p>
+        <p class="mini"><b>${esc(mcpUrl)}/2</b><br><b>${esc(mcpUrl)}/ventas</b></p>
+      </details>
     </div>
     <div class="trust" style="margin-top:16px">
       <h2>Sobre tu contraseña</h2>
@@ -194,14 +202,19 @@ export function renderPage(mcpUrl) {
 }
 
 // Pantalla de inicio de sesión (paso de autorización OAuth). La abre la app de IA.
-export function renderLogin({ action, clientName, returnTo, hidden = {}, values = {}, error = '', focus = 'email' }) {
+export function renderLogin({ action, clientName, returnTo, hidden = {}, values = {}, error = '', focus = 'email', added = [], notice = '' }) {
+  const n = added.length;
+  const addedBox = n
+    ? `<div class="added"><b>${n === 1 ? 'Correo agregado' : `${n} correos agregados`}</b><ul>${added.map((a) => `<li>${esc(a.email)}${a.readOnly ? ' <span>solo lectura</span>' : ''}</li>`).join('')}</ul></div>`
+    : '';
   const fields = Object.entries(hidden).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const body = `<main class="login">
   <p class="brand">${esc(BRAND)}</p>
-  <h1>Inicia sesión en tu correo</h1>
+  <h1>${n ? 'Agrega otro correo' : 'Inicia sesión en tu correo'}</h1>
   <p class="who"><b>${esc(clientName)}</b> quiere conectarse a tu correo. Al terminar volverás a <b>${esc(returnTo)}</b>.</p>
+  ${addedBox}${notice ? `<p class="okmsg" role="status">✓ ${esc(notice)}</p>` : ''}
   <form id="f" method="post" action="${esc(action)}" novalidate>
-    ${fields}
+    ${fields}<input type="hidden" name="step" id="step" value="finish">
     <label for="email">Tu correo</label>
     <input id="email" name="email" type="email" required autocomplete="username" inputmode="email" placeholder="tu@tuempresa.com" value="${esc(values.email || '')}">
 
@@ -220,11 +233,14 @@ export function renderLogin({ action, clientName, returnTo, hidden = {}, values 
       <small>Solo si tu hosting usa otro nombre. Vacío = mail. seguido de tu dominio.</small>
     </details>
 
-    <button id="b" type="submit">Conectar mi correo</button>
     <div class="error" id="e" role="alert">${esc(error)}</div>
+    <button id="b" type="submit" data-step="finish">${n ? 'Agregar y terminar' : 'Conectar mi correo'}</button>
+    <button type="submit" class="ghost wide" data-step="more">${n ? 'Agregar este y sumar otro' : 'Conectar y agregar otro correo'}</button>${n ? `
+    <button type="submit" class="ghost wide" data-step="done">Terminar solo con ${n === 1 ? 'el correo agregado' : `los ${n} agregados`}</button>` : ''}
   </form>
   <ul class="facts">
     <li>Tu contraseña no se guarda en ninguna base de datos: viaja cifrada dentro de la credencial que conserva ${esc(clientName)}.</li>
+    <li>Puedes conectar varios correos en este mismo conector; luego le dices a la IA desde cuál leer o enviar.</li>
     <li>Para quitar el acceso, desconecta el conector o cambia la contraseña del correo.</li>
     <li>Código abierto y gratuito: <a href="${REPO_URL}" target="_blank" rel="noopener">revísalo en GitHub</a>.</li>
   </ul>
@@ -237,13 +253,20 @@ export function renderLogin({ action, clientName, returnTo, hidden = {}, values 
     $('see').textContent = show ? 'Ocultar' : 'Ver';
   });
   const fail = (msg, field) => { $('e').textContent = msg; $(field).focus(); };
+  const buttons = [...document.querySelectorAll('#f button[type=submit]')];
+  const labels = buttons.map((b) => b.textContent);
   $('f').addEventListener('submit', (ev) => {
-    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test($('email').value.trim())) { ev.preventDefault(); return fail('Escribe tu correo completo, por ejemplo tu@tuempresa.com.', 'email'); }
-    if (!$('password').value) { ev.preventDefault(); return fail('Escribe la contraseña de tu correo.', 'password'); }
-    $('b').disabled = true;
-    $('b').textContent = 'Comprobando tu buzón…';
+    const step = (ev.submitter && ev.submitter.dataset.step) || 'finish';
+    $('step').value = step;
+    if (step !== 'done') {
+      if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test($('email').value.trim())) { ev.preventDefault(); return fail('Escribe tu correo completo, por ejemplo tu@tuempresa.com.', 'email'); }
+      if (!$('password').value) { ev.preventDefault(); return fail('Escribe la contraseña de tu correo.', 'password'); }
+    }
+    // Se desactivan después de armar el envío, para evitar el doble clic.
+    setTimeout(() => buttons.forEach((b) => { b.disabled = true; }), 0);
+    if (ev.submitter) ev.submitter.textContent = step === 'done' ? 'Volviendo…' : 'Comprobando tu buzón…';
   });
-  window.addEventListener('pageshow', () => { $('b').disabled = false; $('b').textContent = 'Conectar mi correo'; });
+  window.addEventListener('pageshow', () => buttons.forEach((b, i) => { b.disabled = false; b.textContent = labels[i]; }));
   ${JSON.stringify(focus)} && $(${JSON.stringify(focus)}) && $(${JSON.stringify(focus)}).focus();`;
   return shell({ title: `Inicia sesión en tu correo | ${BRAND}`, body, script, nav: false });
 }
