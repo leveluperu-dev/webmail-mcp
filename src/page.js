@@ -78,8 +78,19 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
   .trust li::before { content:'✓'; position:absolute; left:0; top:0; color:var(--ok); font-weight:800; }
   .trust .fine { margin:12px 0 0; font-size:.82rem; }
   .trust a, .note a { color:var(--accent); }
-  .jump { margin-top:-8px; }
-  @media (min-width:900px) { .jump { display:none; } }
+  .pw { position:relative; } .pw input { padding-right:84px; }
+  button.ghost { width:auto; margin:0; padding:6px 12px; background:transparent; color:var(--accent); border:1px solid var(--line); border-radius:8px; font-size:.85rem; }
+  .pw .ghost { position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0; }
+  button.wide { width:100%; margin-top:14px; padding:10px; }
+  details#adv { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+  details#adv summary { cursor:pointer; color:var(--muted); font-size:.88rem; font-weight:600; }
+  details#adv[open] summary { margin-bottom:6px; }
+  .mini { font-size:.88rem; margin:0 0 10px; } .mini b { color:var(--text); }
+  .next li { margin-bottom:6px; } .next a { color:var(--accent); font-weight:600; } .next b { color:var(--text); }
+  .error:empty { display:none; }
+  .error { border:1px solid var(--err); border-radius:8px; padding:10px 12px; font-size:.9rem; }
+  /* En celular: pasos, luego el formulario, y debajo el detalle de garantías */
+  @media (max-width:899px) { .info { display:contents; } .steps { order:1; margin-bottom:0; } .formcol { order:2; } .trust { order:3; } }
   form { scroll-margin-top:110px; }
   p { color:var(--muted); margin:0 0 16px; }
   form, .result { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
@@ -104,8 +115,7 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
 <body>
 <main>${HUB_URL ? `\n  <a class="hub" href="${esc(HUB_URL)}">← Explorar más conectores</a>` : ''}
   <h1>Añade tu correo a Claude como conector</h1>
-  <p class="lead">Crea aquí tu enlace personal y añádelo en Claude como <b>conector personalizado</b>. Desde entonces Claude podrá leer tu correo y redactar y enviar mensajes desde tu cuenta, incluidos los planes y propuestas que prepares con él. Funciona con el correo de cualquier hosting (cPanel, Plesk, DirectAdmin).</p>
-  <a class="hub jump" href="#f">Ya lo sé, ir al formulario ↓</a>
+  <p class="lead">Crea tu enlace personal y añádelo en Claude como <b>conector personalizado</b>. Claude podrá leer tu correo y redactar y enviar mensajes desde tu cuenta. Gratis, para el correo de tu dominio (cPanel, Plesk, DirectAdmin).</p>
 
   <div class="cols">
   <section class="info">
@@ -128,34 +138,41 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
   </section>
 
   <section class="formcol">
-  <form id="f">
+  <form id="f" novalidate>
     <label for="email">Tu correo</label>
-    <input id="email" type="email" required autocomplete="username" placeholder="tu@tudominio.com">
+    <input id="email" type="email" required autocomplete="username" inputmode="email" placeholder="tu@tuempresa.com">
 
     <label for="password">Contraseña del correo</label>
-    <input id="password" type="password" required autocomplete="current-password">
+    <div class="pw"><input id="password" type="password" required autocomplete="current-password"><button type="button" id="see" class="ghost" aria-label="Mostrar contraseña">Ver</button></div>
     <small>La misma con la que entras a tu webmail. No se guarda: queda cifrada dentro de tu enlace.</small>
-
-    <label for="host">Servidor de correo (opcional)</label>
-    <input id="host" type="text" placeholder="mail.tudominio.com">
-    <small>Si lo dejas vacío se usa mail. seguido de tu dominio.</small>
 
     <label class="check"><input id="readOnly" type="checkbox"> Solo lectura (Claude no podrá enviar, mover ni borrar)</label>
 
-    <button id="b" type="submit">Crear mi enlace de conexión</button>
+    <details id="adv">
+      <summary>Opciones avanzadas</summary>
+      <label for="name">Tu nombre al enviar (opcional)</label>
+      <input id="name" type="text" autocomplete="name" placeholder="Ana Pérez">
+      <label for="host">Servidor de correo (opcional)</label>
+      <input id="host" type="text" autocapitalize="none" spellcheck="false" placeholder="mail.tuempresa.com">
+      <small>Solo si tu hosting usa otro nombre. Vacío = mail. seguido de tu dominio.</small>
+    </details>
+
+    <button id="b" type="submit">Crear mi enlace</button>
     <div class="error" id="e" role="alert"></div>
   </form>
 
-  <div class="result" id="r">
-    <h2>Tu enlace está listo</h2>
+  <div class="result" id="r" tabindex="-1">
+    <h2>✓ Tu enlace está listo</h2>
+    <p class="mini">Buzón comprobado: <b id="who"></b></p>
     <textarea id="u" readonly aria-label="Enlace de conexión"></textarea>
     <button id="c" type="button">Copiar enlace</button>
-    <ol>
-      <li>Abre Claude y entra a <b>Configuración → Conectores</b>.</li>
+    <ol class="next">
+      <li>Abre <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Configuración → Conectores</a> en Claude.</li>
       <li>Elige <b>Añadir conector personalizado</b>.</li>
       <li>Ponle un nombre (por ejemplo «Mi correo»), pega el enlace y guarda.</li>
-      <li>En un chat nuevo, pídele a Claude algo sobre tu correo.</li>
+      <li>En un chat nuevo, pídele algo: «¿Qué correos sin leer tengo?»</li>
     </ol>
+    <button id="again" type="button" class="ghost wide">Crear otro enlace</button>
   </div>
 
   <p class="note">Este enlace es como una llave de tu buzón: no lo compartas ni lo pegues en un chat. Para anularlo, cambia la contraseña de tu correo.</p>
@@ -164,34 +181,64 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
+  const fail = (msg, field) => { $('e').textContent = msg; if (field) $(field).focus(); };
+  $('see').addEventListener('click', () => {
+    const show = $('password').type === 'password';
+    $('password').type = show ? 'text' : 'password';
+    $('see').textContent = show ? 'Ocultar' : 'Ver';
+  });
   $('f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     $('e').textContent = '';
+    const email = $('email').value.trim();
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) return fail('Escribe tu correo completo, por ejemplo tu@tuempresa.com.', 'email');
+    if (!$('password').value) return fail('Escribe la contraseña de tu correo.', 'password');
     $('b').disabled = true;
+    $('b').textContent = 'Comprobando tu buzón…';
     try {
       const res = await fetch('${basePath}/crear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: $('email').value, password: $('password').value,
+          email, password: $('password').value, name: $('name').value,
           host: $('host').value, readOnly: $('readOnly').checked,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'No se pudo crear la URL.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.code === 'host') $('adv').open = true;
+        return fail(data.error || 'No se pudo crear el enlace. Inténtalo otra vez.', data.code === 'host' ? 'host' : data.code === 'auth' ? 'password' : 'email');
+      }
       $('u').value = data.url;
-      $('r').style.display = 'block';
+      $('who').textContent = email + ($('readOnly').checked ? ' · solo lectura' : '');
       $('password').value = '';
-      $('r').scrollIntoView({ behavior: 'smooth' });
+      $('f').style.display = 'none';
+      $('r').style.display = 'block';
+      $('c').textContent = 'Copiar enlace';
+      $('r').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('r').focus({ preventScroll: true });
     } catch (err) {
-      $('e').textContent = err.message;
+      fail('No hay conexión con el servicio. Revisa tu internet e inténtalo otra vez.');
     } finally {
       $('b').disabled = false;
+      $('b').textContent = 'Crear mi enlace';
     }
   });
   $('c').addEventListener('click', async () => {
-    await navigator.clipboard.writeText($('u').value);
-    $('c').textContent = 'Copiada';
+    try {
+      await navigator.clipboard.writeText($('u').value);
+    } catch (err) {
+      $('u').select();
+      document.execCommand('copy');
+    }
+    $('c').textContent = '✓ Copiado. Ahora pégalo en Claude';
+  });
+  $('u').addEventListener('focus', () => $('u').select());
+  $('again').addEventListener('click', () => {
+    $('r').style.display = 'none';
+    $('u').value = '';
+    $('f').style.display = '';
+    $('email').focus();
   });
 </script>
 </body>

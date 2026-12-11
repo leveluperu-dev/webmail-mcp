@@ -116,6 +116,40 @@ function baseUrl(req) {
   return `${proto}://${req.headers.host}`;
 }
 
+// Correos gratuitos que no usan un servidor mail.<dominio> ni contraseña normal.
+const WEBMAIL_PROVIDERS = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|proton|protonmail)\.[a-z.]+$/;
+
+// Traduce el fallo técnico a algo que la persona pueda resolver sola.
+function explainFailure(err, host) {
+  const code = err?.code || '';
+  const msg = String(err?.message || '');
+  if (err?.authenticationFailed) {
+    return {
+      code: 'auth',
+      error: 'El servidor de correo no aceptó ese correo o esa contraseña. Usa la contraseña del buzón (la misma del webmail), no la de tu panel de hosting.',
+    };
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || /no es una dirección pública/.test(msg)) {
+    return {
+      code: 'host',
+      error: `No encontramos el servidor de correo «${host}». Escribe abajo el nombre correcto: aparece en tu hosting, en la configuración de la cuenta de correo (servidor entrante o IMAP).`,
+    };
+  }
+  if (['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code) || /timeout|timed out/i.test(msg)) {
+    return {
+      code: 'host',
+      error: `El servidor «${host}» no respondió por el puerto seguro de correo (IMAP 993). Revisa el nombre del servidor o consulta con tu proveedor de hosting.`,
+    };
+  }
+  if (/certificate|self.signed|altnames/i.test(msg) || /^(CERT_|ERR_TLS|DEPTH_ZERO|UNABLE_TO_VERIFY)/.test(code)) {
+    return {
+      code: 'host',
+      error: `El certificado de seguridad de «${host}» no es válido para ese nombre. Prueba con el nombre de servidor que te dio tu hosting (suele verse en la configuración de la cuenta de correo).`,
+    };
+  }
+  return { code: 'host', error: `No pudimos conectar con «${host}». Revisa el nombre del servidor de correo e inténtalo otra vez.` };
+}
+
 async function handleCreate(req, res) {
   if (rateLimited(clientIp(req))) {
     return send(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
@@ -132,6 +166,13 @@ async function handleCreate(req, res) {
   if (!email.includes('@') || !password) {
     return send(res, 400, { error: 'Indica tu correo y tu contraseña.' });
   }
+  const domain = email.split('@').pop().toLowerCase();
+  if (!host && WEBMAIL_PROVIDERS.test(domain)) {
+    return send(res, 400, {
+      code: 'unsupported',
+      error: `Este conector todavía no funciona con cuentas de ${domain}. Sirve para el correo de tu propio dominio (el de tu hosting), por ejemplo tu@tuempresa.com.`,
+    });
+  }
   const data = { u: email, p: password, h: host, n: String(input.name || '').trim(), r: input.readOnly ? 1 : 0 };
   const config = configFromToken(data);
   try {
@@ -139,10 +180,7 @@ async function handleCreate(req, res) {
     // Solo se entrega la URL si el buzón acepta esas credenciales.
     await listFolders(config);
   } catch (err) {
-    const reason = err?.authenticationFailed
-      ? 'El servidor de correo rechazó el usuario o la contraseña.'
-      : `No se pudo conectar con ${config.imap.host}: ${err.message}`;
-    return send(res, 400, { error: reason });
+    return send(res, 400, explainFailure(err, config.imap.host));
   }
   send(res, 200, { url: `${baseUrl(req)}/c/${sealToken(SECRET, data)}/mcp`, host: config.imap.host });
 }
