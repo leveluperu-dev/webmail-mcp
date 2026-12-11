@@ -32,6 +32,10 @@ Quien aloja el conector (Level Up Peru o tu propio servidor, ver [Alojar tu prop
 2. Al conectar, Claude abre la ventana de inicio de sesión del correo. Escribe tu correo y su contraseña y elige acceso completo o solo lectura.
 3. Vuelves a Claude ya conectado.
 
+**Varios correos en un mismo conector.** En la ventana de inicio de sesión pulsa *Conectar y agregar otro correo* y suma hasta 8 buzones, cada uno con su alcance (completo o solo lectura). Con más de un buzón aparece la herramienta `list_accounts`, todas aceptan el parámetro `account` y para enviar hay que indicar desde qué cuenta. Como no hay base de datos, para agregar o quitar un correo más adelante se desconecta el conector y se inicia sesión de nuevo.
+
+Si prefieres un conector separado por correo, añade un número o un nombre al final de la dirección (`/mcp/2`, `/mcp/ventas`): las aplicaciones no aceptan la misma dirección dos veces.
+
 La web del conector no pide la contraseña: solo se escribe en esa ventana de inicio de sesión (OAuth 2.1 con PKCE). No hay base de datos; la contraseña va cifrada dentro de la credencial que guarda tu aplicación de IA. Para quitar el acceso, desconecta el conector o cambia la contraseña de tu correo.
 
 Funciona con cualquier aplicación compatible con MCP que admita inicio de sesión OAuth. Para las que no lo admiten sigue existiendo la URL personal (`POST /crear` devuelve una dirección `/c/<token>/mcp` con las credenciales cifradas dentro).
