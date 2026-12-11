@@ -4,7 +4,7 @@ Conecta el correo de **cualquier hosting** con Claude. Si tu hosting tiene webma
 
 Hecho por [Level Up Peru](https://github.com/leveluperu-dev). Gratis y de código abierto (MIT).
 
-**Pruébalo sin instalar nada:** [mcp.leveluperu.com/mail](https://mcp.leveluperu.com/mail/) crea tu URL de conexión en un minuto.
+**Pruébalo sin instalar nada:** añade en Claude el conector `https://mcp.leveluperu.com/mail/mcp` e inicia sesión con tu correo. Detalles en [mcp.leveluperu.com/mail](https://mcp.leveluperu.com/mail/).
 
 > **English:** `webmail-mcp` is a free, open-source MCP server (Model Context Protocol) that connects any hosting mailbox to Claude over IMAP/SMTP: cPanel, Plesk, DirectAdmin, Roundcube, Zimbra. Search, read, reply, draft and organize email from Claude Desktop, Claude Code or any Claude client with custom connectors. Run it locally over stdio, or self-host the HTTP mode so each user gets a personal connector URL (works on shared cPanel hosting with *Setup Node.js App*). No database, no telemetry; MIT license. Hosted instance: [mcp.leveluperu.com/mail](https://mcp.leveluperu.com/mail/).
 
@@ -26,9 +26,15 @@ Hecho por [Level Up Peru](https://github.com/leveluperu-dev). Gratis y de códig
 
 ### Por URL
 
-Abre la página del conector que te indique quien lo aloja (Level Up Peru o tu propio servidor, ver [Alojar tu propio conector](#alojar-tu-propio-conector)), escribe tu correo y contraseña, y copia tu URL personal. En Claude: *Configuración → Conectores → Añadir conector personalizado* y pega la URL.
+Quien aloja el conector (Level Up Peru o tu propio servidor, ver [Alojar tu propio conector](#alojar-tu-propio-conector)) te da **una sola dirección**, igual para todos, por ejemplo `https://mcp.leveluperu.com/mail/mcp`.
 
-Esa URL es una llave de tu buzón: no la compartas. Tu contraseña va cifrada dentro de ella y el servidor no la guarda. Para anularla, cambia la contraseña de tu correo.
+1. En Claude: *Configuración → Conectores → Añadir conector personalizado* y pega la dirección.
+2. Al conectar, Claude abre la ventana de inicio de sesión del correo. Escribe tu correo y su contraseña y elige acceso completo o solo lectura.
+3. Vuelves a Claude ya conectado.
+
+La web del conector no pide la contraseña: solo se escribe en esa ventana de inicio de sesión (OAuth 2.1 con PKCE). No hay base de datos; la contraseña va cifrada dentro de la credencial que guarda tu aplicación de IA. Para quitar el acceso, desconecta el conector o cambia la contraseña de tu correo.
+
+Funciona con cualquier aplicación compatible con MCP que admita inicio de sesión OAuth. Para las que no lo admiten sigue existiendo la URL personal (`POST /crear` devuelve una dirección `/c/<token>/mcp` con las credenciales cifradas dentro).
 
 ### Instalado en tu equipo
 
@@ -145,9 +151,9 @@ Tu hosting debe tener **Setup Node.js App** (sección *Software*). Si no aparece
    - Application startup file: `app.cjs`
 4. **Variables de entorno** (en la misma pantalla): `MCP_SECRET` (32+ caracteres aleatorios), `PUBLIC_URL` (`https://mcp.tudominio.com`) y, si quieres, `BRAND_NAME`.
 5. Pulsa **Run NPM Install** y luego **Restart**.
-6. Abre `https://mcp.tudominio.com/health`: debe responder `{"ok":true}`. La página para crear URLs está en `https://mcp.tudominio.com/`.
+6. Abre `https://mcp.tudominio.com/health`: debe responder `{"ok":true}`. La dirección que das a tus usuarios es `https://mcp.tudominio.com/mcp`; la portada con las instrucciones está en `https://mcp.tudominio.com/`.
 
-Para generar un `MCP_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Guárdalo: si lo pierdes o lo cambias, todas las URLs emitidas dejan de funcionar.
+Para generar un `MCP_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Guárdalo: si lo pierdes o lo cambias, todas las conexiones emitidas dejan de funcionar y los usuarios tendrán que iniciar sesión otra vez.
 
 Para actualizar: *Git Version Control → Manage → Pull*, y luego *Restart* en la aplicación.
 
@@ -162,14 +168,16 @@ Para actualizar: *Git Version Control → Manage → Pull*, y luego *Restart* en
 | `FONT_CSS_URL` | Hoja de estilos de una tipografía (p. ej. Google Fonts) |
 | `NAV_SCRIPT_URL` | Script de tu web que dibuja el menú y el pie, para que la página se vea como parte de tu sitio. Ese script corre en la página donde se escribe la contraseña: usa solo uno tuyo |
 | `HUB_URL` | Enlace «Explorar más conectores» hacia tu página de herramientas |
-| `INDEXABLE` | `true` para que los buscadores puedan mostrar la página (por defecto lleva `noindex`). Bloquea `/c/` en tu `robots.txt` |
+| `INDEXABLE` | `true` para que los buscadores puedan mostrar la página (por defecto lleva `noindex`). Bloquea `/c/`, `/authorize`, `/token`, `/register` y `/mcp` en tu `robots.txt` |
 
 Cómo está protegido:
 
-- No hay base de datos: los datos de cada buzón van cifrados (AES-256-GCM) dentro de la URL del usuario y solo se descifran en memoria durante cada consulta.
-- Solo funcionan URLs emitidas por tu servidor, y solo se emiten tras comprobar que el buzón acepta la contraseña.
-- La creación de URLs está limitada por IP y no se permiten servidores de correo en redes privadas.
-- No se registran URLs ni contenidos. Configura tu proxy (nginx, Apache) para **no guardar las rutas `/c/...` en los logs de acceso**, porque contienen la llave.
+- No hay base de datos: los datos de cada buzón van cifrados (AES-256-GCM) dentro de la credencial que guarda la aplicación del usuario y solo se descifran en memoria durante cada consulta. Los clientes registrados y los códigos de acceso también son tokens cifrados.
+- Inicio de sesión estándar: OAuth 2.1 con PKCE (S256), registro dinámico de clientes y metadatos de descubrimiento (RFC 9728 y RFC 8414). La credencial viaja en la cabecera `Authorization`, no en la dirección.
+- Solo se entrega una credencial tras comprobar que el buzón acepta la contraseña. El inicio de sesión está limitado por IP y no se permiten servidores de correo en redes privadas.
+- La pantalla de inicio de sesión muestra qué aplicación pide el acceso y a dónde volverá, y no redirige a direcciones que la aplicación no registró.
+- Si publicas el conector en una subcarpeta (`PUBLIC_URL=https://mcp.tudominio.com/mail`), reenvía a la app las rutas `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` y `/.well-known/openid-configuration` de la raíz del dominio: algunas aplicaciones las buscan ahí. En Apache/LiteSpeed: `RewriteRule ^\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/.*)?$ /mail/.well-known/$1 [L]`.
+- No se registran direcciones ni contenidos. Si usas el modo de URL personal, configura tu proxy para **no guardar las rutas `/c/...` en los logs de acceso**, porque contienen la llave.
 
 Quien aloja el conector ve pasar el tráfico de correo de sus usuarios: ofrécelo solo con HTTPS y cuida `MCP_SECRET` como una contraseña maestra.
 
