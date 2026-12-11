@@ -101,6 +101,9 @@ const CSS = `
   .url { display:flex; gap:8px; align-items:stretch; }
   .url input { flex:1; min-width:0; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--text); font:14px/1.3 ui-monospace, Consolas, monospace; }
   .url button { width:auto; margin:0; padding:0 18px; white-space:nowrap; }
+  .card label { margin-top:12px; } .card .next { margin-top:16px; }
+  /* En celular la dirección va entera en su línea: el final (/2, /3) es lo que distingue cada una */
+  @media (max-width:560px) { .url { flex-wrap:wrap; } .url input { flex:1 1 100%; font-size:12px; padding:10px 8px; } .url button { width:100%; padding:9px; } }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
   .card h2 { font-size:1.05rem; margin:0 0 10px; color:var(--text); }
   .login { max-width:440px; margin:0 auto; padding:28px 16px 40px; }
@@ -145,7 +148,7 @@ export function renderPage(mcpUrl) {
   <div class="cols">
   <section class="info">
     <ol class="steps">
-      <li><span><b>Copia la dirección del conector</b>Es la misma para todos y no contiene nada tuyo.</span></li>
+      <li><span><b>Copia la dirección del conector</b>No contiene nada tuyo. Si vas a conectar varios correos, usa una dirección distinta para cada uno.</span></li>
       <li><span><b>Añádela en Claude</b>No se pega en el chat: va en los ajustes.<br><span class="path">Configuración → Conectores → Añadir conector personalizado</span></span></li>
       <li><span><b>Inicia sesión desde Claude</b>Al conectar, Claude abre la ventana de inicio de sesión de tu correo. Ahí eliges si das acceso completo o solo lectura.</span></li>
       <li><span><b>Pídele lo que necesites</b>«¿Qué correos sin leer tengo?» · «Arma la propuesta para Ana y envíasela» · «Déjame un borrador de respuesta».</span></li>
@@ -155,18 +158,15 @@ export function renderPage(mcpUrl) {
   <section class="formcol">
     <div class="card">
       <h2>Dirección del conector</h2>
-      <div class="url"><input id="u" readonly value="${esc(mcpUrl)}" aria-label="Dirección del conector"><button id="c" type="button">Copiar</button></div>
+      <p class="mini">Un conector por cada correo. ¿Tienes más de uno? Usa una dirección distinta para cada uno.</p>
+      ${[['Correo 1', ''], ['Correo 2', '/2'], ['Correo 3', '/3']].map(([label, suffix], i) => `<label for="u${i}">${label}</label>
+      <div class="url"><input id="u${i}" class="u" readonly value="${esc(mcpUrl + suffix)}"><button class="c" type="button" data-for="u${i}">Copiar</button></div>`).join('\n      ')}
+      <small>¿Más de tres? Sigue con /4, /5… o usa un nombre propio, por ejemplo ${esc(mcpUrl)}/ventas.</small>
       <ol class="next">
         <li>Abre <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Configuración → Conectores</a> en Claude.</li>
-        <li>Elige <b>Añadir conector personalizado</b>, ponle un nombre (por ejemplo «Mi correo») y pega la dirección.</li>
-        <li>Pulsa <b>Conectar</b> e inicia sesión con tu correo.</li>
+        <li>Elige <b>Añadir conector personalizado</b>, pega la dirección y ponle un nombre que reconozcas (por ejemplo «Correo ventas»).</li>
+        <li>Pulsa <b>Conectar</b> e inicia sesión con el correo que corresponde a esa dirección.</li>
       </ol>
-      <details id="adv">
-        <summary>¿Quieres conectar más de un correo?</summary>
-        <p class="mini" style="margin-top:8px">Añade otro conector por cada correo y agrégale un nombre al final de la dirección, porque Claude no acepta la misma dos veces:</p>
-        <p class="mini"><b>${esc(mcpUrl)}/ventas</b><br><b>${esc(mcpUrl)}/soporte</b></p>
-        <p class="mini">El nombre lo eliges tú (letras, números o guiones). En cada uno inicias sesión con el correo que corresponda.</p>
-      </details>
     </div>
     <div class="trust" style="margin-top:16px">
       <h2>Sobre tu contraseña</h2>
@@ -183,12 +183,13 @@ export function renderPage(mcpUrl) {
   </div>
 </main>`;
   const script = `
-  const u = document.getElementById('u'), c = document.getElementById('c');
-  u.addEventListener('focus', () => u.select());
-  c.addEventListener('click', async () => {
+  document.querySelectorAll('.u').forEach((u) => u.addEventListener('focus', () => u.select()));
+  document.querySelectorAll('.c').forEach((c) => c.addEventListener('click', async () => {
+    const u = document.getElementById(c.dataset.for);
     try { await navigator.clipboard.writeText(u.value); } catch (err) { u.select(); document.execCommand('copy'); }
+    document.querySelectorAll('.c').forEach((x) => { x.textContent = 'Copiar'; });
     c.textContent = '✓ Copiada';
-  });`;
+  }));`;
   return shell({ title: `Conecta tu correo a Claude (cPanel, Plesk, DirectAdmin) | ${BRAND}`, body, script, index: true });
 }
 
