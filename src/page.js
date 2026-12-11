@@ -1,4 +1,5 @@
-// Página para que cualquier persona cree su URL personal de conexión.
+// Páginas del modo alojado: la portada (dirección del conector y pasos) y la
+// pantalla de inicio de sesión que abre la app de IA al conectar.
 const BRAND = process.env.BRAND_NAME || 'Level Up Peru';
 
 // Personalización opcional para integrar la página en la web de quien la aloja.
@@ -17,7 +18,7 @@ const FONT_FAMILY = FONT_CSS
 const INDEXABLE = process.env.INDEXABLE === 'true';
 const CANONICAL = httpUrl((process.env.PUBLIC_URL || '').replace(/\/+$/, '')) ? `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/` : '';
 const DESCRIPTION =
-  'Conecta gratis el correo de tu hosting (cPanel, Plesk, DirectAdmin) con Claude: crea tu enlace personal y pégalo como conector. Código abierto, sin instalar nada.';
+  'Conector MCP gratuito para el correo de tu hosting (cPanel, Plesk, DirectAdmin): pega una sola dirección en Claude e inicia sesión desde ahí. Código abierto, sin instalar nada.';
 const REPO_URL = 'https://github.com/leveluperu-dev/webmail-mcp';
 
 // Texto negro o blanco sobre el color de acento, según su luminosidad.
@@ -26,7 +27,7 @@ function onAccent(hex) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#000' : '#fff';
 }
 
-function themeCss() {
+function themeCss(withNav = true) {
   let css = '';
   if (DARK) {
     css +=
@@ -37,23 +38,11 @@ function themeCss() {
   }
   if (ACCENT) css += `:root{--accent:${ACCENT};--on-accent:${onAccent(ACCENT)}}`;
   if (FONT_FAMILY) css += `body,input,button{font-family:"${FONT_FAMILY}",system-ui,sans-serif}`;
-  if (NAV_SCRIPT) css += 'body{padding-top:92px}';
+  if (NAV_SCRIPT && withNav) css += 'body{padding-top:92px}';
   return css;
 }
 
-export function renderPage(basePath = '') {
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link rel="canonical" href="${esc(CANONICAL)}">\n<meta property="og:url" content="${esc(CANONICAL)}">` : ''}` : '<meta name="robots" content="noindex">'}
-<meta name="description" content="${esc(DESCRIPTION)}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Conecta tu correo a Claude | ${esc(BRAND)}">
-<meta property="og:description" content="${esc(DESCRIPTION)}">
-<title>Conecta tu correo a Claude (cPanel, Plesk, DirectAdmin) | ${esc(BRAND)}</title>${FONT_CSS ? `\n<link rel="stylesheet" href="${esc(FONT_CSS)}">` : ''}
-<style>
+const CSS = `
   :root { --on-accent:#fff; --field:var(--bg); --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5b6270; --line:#d9dde3; --accent:#1f6feb; --ok:#11734b; --err:#b3261e; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#111317; --card:#1a1d23; --text:#eceef2; --muted:#9aa3b2; --line:#2e333c; --accent:#6ea8ff; --ok:#5fd39a; --err:#ff8a80; }
@@ -109,138 +98,150 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
   .note { font-size:.85rem; margin-top:20px; }
   .hub { display:inline-flex; align-items:center; gap:.4rem; margin-bottom:18px; padding:.3rem .9rem; border:1px solid var(--line); border-radius:50px; color:var(--accent); font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; }
   .hub:hover { border-color:var(--accent); }
-  ${themeCss()}
-</style>${NAV_SCRIPT ? `\n<script src="${esc(NAV_SCRIPT)}" defer></script>` : ''}
+  .url { display:flex; gap:8px; align-items:stretch; }
+  .url input { flex:1; min-width:0; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--text); font:14px/1.3 ui-monospace, Consolas, monospace; }
+  .url button { width:auto; margin:0; padding:0 18px; white-space:nowrap; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .card h2 { font-size:1.05rem; margin:0 0 10px; color:var(--text); }
+  .login { max-width:440px; margin:0 auto; padding:28px 16px 40px; }
+  .login h1 { font-size:1.45rem; margin:0 0 8px; }
+  .brand { font-weight:800; letter-spacing:.04em; font-size:.8rem; text-transform:uppercase; color:var(--muted); margin:0 0 18px; }
+  .who { border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:.9rem; margin-bottom:16px; }
+  .who b { color:var(--text); }
+  .facts { list-style:none; padding:0; margin:18px 0 0; display:grid; gap:8px; }
+  .facts li { padding-left:24px; position:relative; color:var(--muted); font-size:.85rem; }
+  .facts li::before { content:'✓'; position:absolute; left:0; color:var(--ok); font-weight:800; }
+  .facts a { color:var(--accent); }
+`;
+
+function shell({ title, body, script = '', nav = true, index = false, description = DESCRIPTION }) {
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${index && INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link rel="canonical" href="${esc(CANONICAL)}">\n<meta property="og:url" content="${esc(CANONICAL)}">` : ''}` : '<meta name="robots" content="noindex">'}
+<meta name="description" content="${esc(description)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<title>${esc(title)}</title>${FONT_CSS ? `\n<link rel="stylesheet" href="${esc(FONT_CSS)}">` : ''}
+<style>
+${CSS}  ${themeCss(nav)}
+</style>${NAV_SCRIPT && nav ? `\n<script src="${esc(NAV_SCRIPT)}" defer></script>` : ''}
 </head>
 <body>
-<main>${HUB_URL ? `\n  <a class="hub" href="${esc(HUB_URL)}">← Explorar más conectores</a>` : ''}
-  <h1>Añade tu correo a Claude como conector</h1>
-  <p class="lead">Crea tu enlace personal y añádelo en Claude como <b>conector personalizado</b>. Claude podrá leer tu correo y redactar y enviar mensajes desde tu cuenta. Gratis, para el correo de tu dominio (cPanel, Plesk, DirectAdmin).</p>
+${body}${script ? `\n<script>${script}</script>` : ''}
+</body>
+</html>`;
+}
+
+// Portada: la dirección única del conector y cómo añadirla. Aquí no se pide ninguna contraseña.
+export function renderPage(mcpUrl) {
+  const body = `<main>${HUB_URL ? `\n  <a class="hub" href="${esc(HUB_URL)}">← Explorar más conectores</a>` : ''}
+  <h1>Conecta tu correo a Claude</h1>
+  <p class="lead">Copia esta dirección y añádela en Claude como <b>conector personalizado</b>. Claude te pedirá iniciar sesión en tu correo ahí mismo, y desde entonces podrá leerlo y redactar y enviar mensajes desde tu cuenta. Gratis, para el correo de tu dominio (cPanel, Plesk, DirectAdmin).</p>
 
   <div class="cols">
   <section class="info">
     <ol class="steps">
-      <li><span><b>Crea tu enlace en esta página</b>Escribe tu correo y su contraseña. Comprobamos que el buzón responda y te damos un enlace único.</span></li>
-      <li><span><b>Añádelo en Claude</b>No se pega en el chat: va en los ajustes.<br><span class="path">Configuración → Conectores → Añadir conector personalizado</span></span></li>
+      <li><span><b>Copia la dirección del conector</b>Es la misma para todos y no contiene nada tuyo.</span></li>
+      <li><span><b>Añádela en Claude</b>No se pega en el chat: va en los ajustes.<br><span class="path">Configuración → Conectores → Añadir conector personalizado</span></span></li>
+      <li><span><b>Inicia sesión desde Claude</b>Al conectar, Claude abre la ventana de inicio de sesión de tu correo. Ahí eliges si das acceso completo o solo lectura.</span></li>
       <li><span><b>Pídele lo que necesites</b>«¿Qué correos sin leer tengo?» · «Arma la propuesta para Ana y envíasela» · «Déjame un borrador de respuesta».</span></li>
     </ol>
-
-    <div class="trust">
-      <h2>Antes de escribir tu contraseña</h2>
-      <ul>
-        <li><b>Por qué la pedimos.</b> Claude entra a tu buzón igual que Outlook o el correo de tu celular: con tu correo y tu contraseña. El correo de hosting no ofrece otra forma de acceso.</li>
-        <li><b>No hay base de datos.</b> No guardamos tu contraseña ni tus correos: la contraseña queda cifrada (AES-256) dentro de tu enlace y solo se usa mientras Claude consulta el buzón.</li>
-        <li><b>Tú decides el alcance.</b> Puedes crear el enlace en <b>solo lectura</b>, y anularlo cuando quieras cambiando la contraseña de tu correo.</li>
-        <li><b>Puedes comprobarlo.</b> El código es abierto y gratuito: <a href="${REPO_URL}" target="_blank" rel="noopener">revísalo en GitHub</a>. Si prefieres que nada pase por nuestro servidor, instálalo en tu propio equipo.</li>
-      </ul>
-      <p class="fine">Lo que sí pasa por nuestro servidor: tus correos, solo mientras Claude los consulta. Servicio operado por ${esc(BRAND)}.</p>
-    </div>
   </section>
 
   <section class="formcol">
-  <form id="f" novalidate>
+    <div class="card">
+      <h2>Dirección del conector</h2>
+      <div class="url"><input id="u" readonly value="${esc(mcpUrl)}" aria-label="Dirección del conector"><button id="c" type="button">Copiar</button></div>
+      <ol class="next">
+        <li>Abre <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Configuración → Conectores</a> en Claude.</li>
+        <li>Elige <b>Añadir conector personalizado</b>, ponle un nombre (por ejemplo «Mi correo») y pega la dirección.</li>
+        <li>Pulsa <b>Conectar</b> e inicia sesión con tu correo.</li>
+      </ol>
+    </div>
+    <div class="trust" style="margin-top:16px">
+      <h2>Sobre tu contraseña</h2>
+      <ul>
+        <li><b>Esta página no la pide.</b> Solo se escribe en la ventana de inicio de sesión que abre tu aplicación de IA al conectar.</li>
+        <li><b>Por qué hace falta.</b> El correo de hosting se abre igual que en Outlook o en el celular: con el correo y su contraseña. No ofrece otra forma de acceso.</li>
+        <li><b>No hay base de datos.</b> No guardamos tu contraseña ni tus correos: la contraseña viaja cifrada (AES-256) dentro de la credencial que conserva tu aplicación de IA.</li>
+        <li><b>Tú decides.</b> Puedes dar acceso de <b>solo lectura</b> y anularlo cuando quieras: desconecta el conector o cambia la contraseña del correo.</li>
+        <li><b>Puedes comprobarlo.</b> El código es abierto y gratuito: <a href="${REPO_URL}" target="_blank" rel="noopener">revísalo en GitHub</a> o instálalo en tu propio hosting.</li>
+      </ul>
+      <p class="fine">Lo que sí pasa por nuestro servidor: tus correos, solo mientras la IA los consulta. Servicio operado por ${esc(BRAND)}.</p>
+    </div>
+  </section>
+  </div>
+</main>`;
+  const script = `
+  const u = document.getElementById('u'), c = document.getElementById('c');
+  u.addEventListener('focus', () => u.select());
+  c.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(u.value); } catch (err) { u.select(); document.execCommand('copy'); }
+    c.textContent = '✓ Copiada';
+  });`;
+  return shell({ title: `Conecta tu correo a Claude (cPanel, Plesk, DirectAdmin) | ${BRAND}`, body, script, index: true });
+}
+
+// Pantalla de inicio de sesión (paso de autorización OAuth). La abre la app de IA.
+export function renderLogin({ action, clientName, returnTo, hidden = {}, values = {}, error = '', focus = 'email' }) {
+  const fields = Object.entries(hidden).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+  const body = `<main class="login">
+  <p class="brand">${esc(BRAND)}</p>
+  <h1>Inicia sesión en tu correo</h1>
+  <p class="who"><b>${esc(clientName)}</b> quiere conectarse a tu correo. Al terminar volverás a <b>${esc(returnTo)}</b>.</p>
+  <form id="f" method="post" action="${esc(action)}" novalidate>
+    ${fields}
     <label for="email">Tu correo</label>
-    <input id="email" type="email" required autocomplete="username" inputmode="email" placeholder="tu@tuempresa.com">
+    <input id="email" name="email" type="email" required autocomplete="username" inputmode="email" placeholder="tu@tuempresa.com" value="${esc(values.email || '')}">
 
     <label for="password">Contraseña del correo</label>
-    <div class="pw"><input id="password" type="password" required autocomplete="current-password"><button type="button" id="see" class="ghost" aria-label="Mostrar contraseña">Ver</button></div>
-    <small>La misma con la que entras a tu webmail. No se guarda: queda cifrada dentro de tu enlace.</small>
+    <div class="pw"><input id="password" name="password" type="password" required autocomplete="current-password"><button type="button" id="see" class="ghost" aria-label="Mostrar contraseña">Ver</button></div>
+    <small>La misma con la que entras a tu webmail.</small>
 
-    <label class="check"><input id="readOnly" type="checkbox"> Solo lectura (Claude no podrá enviar, mover ni borrar)</label>
+    <label class="check"><input id="readOnly" name="readOnly" type="checkbox" value="1"${values.readOnly ? ' checked' : ''}> Solo lectura (la IA no podrá enviar, mover ni borrar)</label>
 
-    <details id="adv">
+    <details id="adv"${values.host || focus === 'host' ? ' open' : ''}>
       <summary>Opciones avanzadas</summary>
       <label for="name">Tu nombre al enviar (opcional)</label>
-      <input id="name" type="text" autocomplete="name" placeholder="Ana Pérez">
+      <input id="name" name="name" type="text" autocomplete="name" placeholder="Ana Pérez" value="${esc(values.name || '')}">
       <label for="host">Servidor de correo (opcional)</label>
-      <input id="host" type="text" autocapitalize="none" spellcheck="false" placeholder="mail.tuempresa.com">
+      <input id="host" name="host" type="text" autocapitalize="none" spellcheck="false" placeholder="mail.tuempresa.com" value="${esc(values.host || '')}">
       <small>Solo si tu hosting usa otro nombre. Vacío = mail. seguido de tu dominio.</small>
     </details>
 
-    <button id="b" type="submit">Crear mi enlace</button>
-    <div class="error" id="e" role="alert"></div>
+    <button id="b" type="submit">Conectar mi correo</button>
+    <div class="error" id="e" role="alert">${esc(error)}</div>
   </form>
-
-  <div class="result" id="r" tabindex="-1">
-    <h2>✓ Tu enlace está listo</h2>
-    <p class="mini">Buzón comprobado: <b id="who"></b></p>
-    <textarea id="u" readonly aria-label="Enlace de conexión"></textarea>
-    <button id="c" type="button">Copiar enlace</button>
-    <ol class="next">
-      <li>Abre <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Configuración → Conectores</a> en Claude.</li>
-      <li>Elige <b>Añadir conector personalizado</b>.</li>
-      <li>Ponle un nombre (por ejemplo «Mi correo»), pega el enlace y guarda.</li>
-      <li>En un chat nuevo, pídele algo: «¿Qué correos sin leer tengo?»</li>
-    </ol>
-    <button id="again" type="button" class="ghost wide">Crear otro enlace</button>
-  </div>
-
-  <p class="note">Este enlace es como una llave de tu buzón: no lo compartas ni lo pegues en un chat. Para anularlo, cambia la contraseña de tu correo.</p>
-  </section>
-  </div>
-</main>
-<script>
+  <ul class="facts">
+    <li>Tu contraseña no se guarda en ninguna base de datos: viaja cifrada dentro de la credencial que conserva ${esc(clientName)}.</li>
+    <li>Para quitar el acceso, desconecta el conector o cambia la contraseña del correo.</li>
+    <li>Código abierto y gratuito: <a href="${REPO_URL}" target="_blank" rel="noopener">revísalo en GitHub</a>.</li>
+  </ul>
+</main>`;
+  const script = `
   const $ = (id) => document.getElementById(id);
-  const fail = (msg, field) => { $('e').textContent = msg; if (field) $(field).focus(); };
   $('see').addEventListener('click', () => {
     const show = $('password').type === 'password';
     $('password').type = show ? 'text' : 'password';
     $('see').textContent = show ? 'Ocultar' : 'Ver';
   });
-  $('f').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    $('e').textContent = '';
-    const email = $('email').value.trim();
-    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) return fail('Escribe tu correo completo, por ejemplo tu@tuempresa.com.', 'email');
-    if (!$('password').value) return fail('Escribe la contraseña de tu correo.', 'password');
+  const fail = (msg, field) => { $('e').textContent = msg; $(field).focus(); };
+  $('f').addEventListener('submit', (ev) => {
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test($('email').value.trim())) { ev.preventDefault(); return fail('Escribe tu correo completo, por ejemplo tu@tuempresa.com.', 'email'); }
+    if (!$('password').value) { ev.preventDefault(); return fail('Escribe la contraseña de tu correo.', 'password'); }
     $('b').disabled = true;
     $('b').textContent = 'Comprobando tu buzón…';
-    try {
-      const res = await fetch('${basePath}/crear', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email, password: $('password').value, name: $('name').value,
-          host: $('host').value, readOnly: $('readOnly').checked,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (data.code === 'host') $('adv').open = true;
-        return fail(data.error || 'No se pudo crear el enlace. Inténtalo otra vez.', data.code === 'host' ? 'host' : data.code === 'auth' ? 'password' : 'email');
-      }
-      $('u').value = data.url;
-      $('who').textContent = email + ($('readOnly').checked ? ' · solo lectura' : '');
-      $('password').value = '';
-      $('f').style.display = 'none';
-      $('r').style.display = 'block';
-      $('c').textContent = 'Copiar enlace';
-      $('r').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      $('r').focus({ preventScroll: true });
-    } catch (err) {
-      fail('No hay conexión con el servicio. Revisa tu internet e inténtalo otra vez.');
-    } finally {
-      $('b').disabled = false;
-      $('b').textContent = 'Crear mi enlace';
-    }
   });
-  $('c').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText($('u').value);
-    } catch (err) {
-      $('u').select();
-      document.execCommand('copy');
-    }
-    $('c').textContent = '✓ Copiado. Ahora pégalo en Claude';
-  });
-  $('u').addEventListener('focus', () => $('u').select());
-  $('again').addEventListener('click', () => {
-    $('r').style.display = 'none';
-    $('u').value = '';
-    $('f').style.display = '';
-    $('email').focus();
-  });
-</script>
-</body>
-</html>`;
+  window.addEventListener('pageshow', () => { $('b').disabled = false; $('b').textContent = 'Conectar mi correo'; });
+  ${JSON.stringify(focus)} && $(${JSON.stringify(focus)}) && $(${JSON.stringify(focus)}).focus();`;
+  return shell({ title: `Inicia sesión en tu correo | ${BRAND}`, body, script, nav: false });
+}
+
+// Aviso cuando la petición de conexión llega mal formada.
+export function renderNotice(title, message) {
+  return shell({ title: `${title} | ${BRAND}`, nav: false, body: `<main class="login"><p class="brand">${esc(BRAND)}</p><h1>${esc(title)}</h1><p>${esc(message)}</p></main>` });
 }
