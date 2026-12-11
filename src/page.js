@@ -161,6 +161,12 @@ export function renderPage(mcpUrl) {
         <li>Elige <b>Añadir conector personalizado</b>, ponle un nombre (por ejemplo «Mi correo») y pega la dirección.</li>
         <li>Pulsa <b>Conectar</b> e inicia sesión con tu correo.</li>
       </ol>
+      <details id="adv">
+        <summary>¿Quieres conectar más de un correo?</summary>
+        <p class="mini" style="margin-top:8px">Añade otro conector por cada correo y agrégale un nombre al final de la dirección, porque Claude no acepta la misma dos veces:</p>
+        <p class="mini"><b>${esc(mcpUrl)}/ventas</b><br><b>${esc(mcpUrl)}/soporte</b></p>
+        <p class="mini">El nombre lo eliges tú (letras, números o guiones). En cada uno inicias sesión con el correo que corresponda.</p>
+      </details>
     </div>
     <div class="trust" style="margin-top:16px">
       <h2>Sobre tu contraseña</h2>

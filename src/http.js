@@ -229,9 +229,16 @@ function oauthMetadata(base) {
   };
 }
 
-function resourceMetadata(base) {
+// Cada correo adicional usa su propia dirección (/mcp/ventas, /mcp/soporte…):
+// las apps de IA no dejan añadir dos veces la misma.
+const MCP_PATH = /^\/mcp(?:\/[A-Za-z0-9][A-Za-z0-9_-]{0,39})?\/?$/;
+
+function resourceMetadata(base, pathname = '') {
+  let rest = pathname.replace(/^\/\.well-known\/oauth-protected-resource/, '');
+  if (BASE_PATH && rest.startsWith(BASE_PATH)) rest = rest.slice(BASE_PATH.length);
+  rest = rest.replace(/\/+$/, '');
   return {
-    resource: `${base}/mcp`,
+    resource: `${base}${MCP_PATH.test(rest) ? rest : '/mcp'}`,
     authorization_servers: [base],
     bearer_methods_supported: ['header'],
     scopes_supported: ['mail'],
@@ -384,11 +391,11 @@ async function handleToken(req, res) {
 }
 
 // Endpoint MCP único: exige la credencial que entregó /token.
-async function handleMcpBearer(req, res) {
+async function handleMcpBearer(req, res, pathname) {
   const m = String(req.headers.authorization || '').match(/^Bearer\s+([A-Za-z0-9_-]+)\s*$/i);
   const token = m ? openToken(SECRET, m[1]) : null;
   if (!token || token.t !== 'at' || token.e < now()) {
-    const challenge = `Bearer resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource"${m ? ', error="invalid_token"' : ''}`;
+    const challenge = `Bearer resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource${pathname.replace(/\/+$/, '')}"${m ? ', error="invalid_token"' : ''}`;
     return send(res, 401, { error: 'Inicia sesión para usar este conector.' }, 'application/json', { ...CORS, 'WWW-Authenticate': challenge });
   }
   return runMcp(req, res, token.d);
@@ -441,8 +448,8 @@ const httpServer = http.createServer(async (req, res) => {
     const mcp = pathname.match(/^\/c\/([A-Za-z0-9_-]+)\/mcp\/?$/);
     if (mcp) return await handleMcp(req, res, mcp[1]);
     if (req.method === 'OPTIONS') return send(res, 204, '', 'text/plain', CORS);
-    if (pathname === '/mcp' || pathname === '/mcp/') return await handleMcpBearer(req, res);
-    if (pathname.startsWith('/.well-known/oauth-protected-resource')) return send(res, 200, resourceMetadata(baseUrl(req)), 'application/json', CORS);
+    if (MCP_PATH.test(pathname)) return await handleMcpBearer(req, res, pathname);
+    if (pathname.startsWith('/.well-known/oauth-protected-resource')) return send(res, 200, resourceMetadata(baseUrl(req), pathname), 'application/json', CORS);
     if (pathname.startsWith('/.well-known/oauth-authorization-server') || pathname.startsWith('/.well-known/openid-configuration')) {
       return send(res, 200, oauthMetadata(baseUrl(req)), 'application/json', CORS);
     }
