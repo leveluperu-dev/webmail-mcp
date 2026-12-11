@@ -1,7 +1,7 @@
 // Página para que cualquier persona cree su URL personal de conexión.
 const BRAND = process.env.BRAND_NAME || 'Level Up Peru';
 
-export function renderPage() {
+export function renderPage(basePath = '') {
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -77,7 +77,7 @@ export function renderPage() {
     $('e').textContent = '';
     $('b').disabled = true;
     try {
-      const res = await fetch('/crear', {
+      const res = await fetch('${basePath}/crear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -150,7 +150,7 @@ Para actualizar: *Git Version Control → Manage → Pull*, y luego *Restart* en
 | Variable | Para qué sirve |
 |---|---|
 | `MCP_SECRET` | Clave con la que se cifran las URLs (obligatoria, 32+ caracteres). Si la cambias, todas las URLs emitidas dejan de funcionar |
-| `PUBLIC_URL` | Dirección pública del servicio, con `https://` |
+| `PUBLIC_URL` | Dirección pública del servicio, con `https://`. Puede llevar ruta (`https://mcp.tudominio.com/webmail`) para convivir con otras herramientas en el mismo dominio; en cPanel pon esa misma ruta en *Application URL* |
 | `PORT` | Puerto local (por defecto `3000`) |
 | `BRAND_NAME` | Nombre que aparece en la página |
 

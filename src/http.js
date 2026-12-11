@@ -19,6 +19,14 @@ import { renderPage } from './page.js';
 const SECRET = process.env.MCP_SECRET || '';
 const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+// Si PUBLIC_URL lleva ruta (https://mcp.dominio.com/webmail), el servicio vive en
+// esa subcarpeta y el mismo dominio puede alojar otras herramientas.
+let BASE_PATH = '';
+try {
+  if (PUBLIC_URL) BASE_PATH = new URL(PUBLIC_URL).pathname.replace(/\/+$/, '');
+} catch {
+  BASE_PATH = '';
+}
 const ALLOW_PRIVATE = process.env.ALLOW_PRIVATE_HOSTS === 'true';
 const MAX_BODY = 1024 * 1024;
 
@@ -171,10 +179,14 @@ async function handleMcp(req, res, token) {
 
 const httpServer = http.createServer(async (req, res) => {
   try {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    let { pathname } = new URL(req.url, 'http://localhost');
+    // Passenger entrega la ruta completa; otros proxys la recortan: se aceptan ambas.
+    if (BASE_PATH && (pathname === BASE_PATH || pathname.startsWith(`${BASE_PATH}/`))) {
+      pathname = pathname.slice(BASE_PATH.length) || '/';
+    }
     const mcp = pathname.match(/^\/c\/([A-Za-z0-9_-]+)\/mcp\/?$/);
     if (mcp) return await handleMcp(req, res, mcp[1]);
-    if (pathname === '/' && req.method === 'GET') return send(res, 200, renderPage(), 'text/html');
+    if (pathname === '/' && req.method === 'GET') return send(res, 200, renderPage(BASE_PATH), 'text/html');
     if (pathname === '/crear' && req.method === 'POST') return await handleCreate(req, res);
     if (pathname === '/health') return send(res, 200, { ok: true });
     send(res, 404, { error: 'No encontrado.' });
