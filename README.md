@@ -4,6 +4,10 @@ Conecta el correo de **cualquier hosting** con Claude. Si tu hosting tiene webma
 
 Hecho por [Level Up Peru](https://github.com/leveluperu-dev). Gratis y de código abierto (MIT).
 
+**Pruébalo sin instalar nada:** [mcp.leveluperu.com/correo](https://mcp.leveluperu.com/correo/) crea tu URL de conexión en un minuto.
+
+> **English:** `webmail-mcp` is a free, open-source MCP server (Model Context Protocol) that connects any hosting mailbox to Claude over IMAP/SMTP: cPanel, Plesk, DirectAdmin, Roundcube, Zimbra. Search, read, reply, draft and organize email from Claude Desktop, Claude Code or any Claude client with custom connectors. Run it locally over stdio, or self-host the HTTP mode so each user gets a personal connector URL (works on shared cPanel hosting with *Setup Node.js App*). No database, no telemetry; MIT license. Hosted instance: [mcp.leveluperu.com/correo](https://mcp.leveluperu.com/correo/).
+
 ## Qué puedes pedirle a Claude
 
 - "¿Qué correos sin leer tengo de clientes esta semana?"
@@ -158,6 +162,7 @@ Para actualizar: *Git Version Control → Manage → Pull*, y luego *Restart* en
 | `FONT_CSS_URL` | Hoja de estilos de una tipografía (p. ej. Google Fonts) |
 | `NAV_SCRIPT_URL` | Script de tu web que dibuja el menú y el pie, para que la página se vea como parte de tu sitio. Ese script corre en la página donde se escribe la contraseña: usa solo uno tuyo |
 | `HUB_URL` | Enlace «Explorar más conectores» hacia tu página de herramientas |
+| `INDEXABLE` | `true` para que los buscadores puedan mostrar la página (por defecto lleva `noindex`). Bloquea `/c/` en tu `robots.txt` |
 
 Cómo está protegido:
 

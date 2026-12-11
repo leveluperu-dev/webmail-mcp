@@ -13,6 +13,13 @@ const FONT_FAMILY = FONT_CSS
   ? decodeURIComponent((FONT_CSS.match(/family=([^:&]+)/) || [])[1] || '').replace(/\+/g, ' ').replace(/[^\w ]/g, '')
   : '';
 
+// Por defecto la página no se indexa; con INDEXABLE=true los buscadores pueden mostrarla.
+const INDEXABLE = process.env.INDEXABLE === 'true';
+const CANONICAL = httpUrl((process.env.PUBLIC_URL || '').replace(/\/+$/, '')) ? `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/` : '';
+const DESCRIPTION =
+  'Conecta gratis el correo de tu hosting (cPanel, Plesk, DirectAdmin) con Claude: crea tu enlace personal y pégalo como conector. Código abierto, sin instalar nada.';
+const REPO_URL = 'https://github.com/leveluperu-dev/webmail-mcp';
+
 // Texto negro o blanco sobre el color de acento, según su luminosidad.
 function onAccent(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -40,8 +47,12 @@ export function renderPage(basePath = '') {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Conecta tu correo a Claude</title>${FONT_CSS ? `\n<link rel="stylesheet" href="${esc(FONT_CSS)}">` : ''}
+${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link rel="canonical" href="${esc(CANONICAL)}">\n<meta property="og:url" content="${esc(CANONICAL)}">` : ''}` : '<meta name="robots" content="noindex">'}
+<meta name="description" content="${esc(DESCRIPTION)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Conecta tu correo a Claude | ${esc(BRAND)}">
+<meta property="og:description" content="${esc(DESCRIPTION)}">
+<title>Conecta tu correo a Claude (cPanel, Plesk, DirectAdmin) | ${esc(BRAND)}</title>${FONT_CSS ? `\n<link rel="stylesheet" href="${esc(FONT_CSS)}">` : ''}
 <style>
   :root { --on-accent:#fff; --field:var(--bg); --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5b6270; --line:#d9dde3; --accent:#1f6feb; --ok:#11734b; --err:#b3261e; }
   @media (prefers-color-scheme: dark) {
@@ -105,6 +116,7 @@ export function renderPage(basePath = '') {
   </div>
 
   <p class="note">Esta URL es como una llave de tu buzón: no la compartas. Tu contraseña viaja cifrada dentro de la URL y no se guarda en nuestro servidor; tus correos pasan por él solo mientras Claude los consulta. Para anular la URL, cambia la contraseña de tu correo.</p>
+  <p class="note">Este conector es gratuito y de código abierto (licencia MIT): <a href="${REPO_URL}" target="_blank" rel="noopener" style="color:var(--accent)">ver el código en GitHub</a> o instalarlo en tu propio equipo.</p>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);

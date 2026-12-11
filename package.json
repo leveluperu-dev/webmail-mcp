@@ -1,6 +1,6 @@
 {
   "name": "webmail-mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Servidor MCP que conecta el correo de cualquier hosting (cPanel, Plesk, DirectAdmin: IMAP/SMTP) con Claude.",
   "main": "src/index.js",
   "scripts": {
@@ -15,7 +15,15 @@
     "imap",
     "smtp",
     "email",
-    "hosting"
+    "hosting",
+    "mcp-server",
+    "model-context-protocol",
+    "modelcontextprotocol",
+    "claude-connector",
+    "plesk",
+    "directadmin",
+    "roundcube",
+    "correo"
   ],
   "author": "Level Up Peru",
   "license": "MIT",
@@ -42,5 +50,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/leveluperu-dev/webmail-mcp.git"
-  }
+  },
+  "homepage": "https://mcp.leveluperu.com/correo/"
 }
