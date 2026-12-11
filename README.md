@@ -153,6 +153,11 @@ Para actualizar: *Git Version Control → Manage → Pull*, y luego *Restart* en
 | `PUBLIC_URL` | Dirección pública del servicio, con `https://`. Puede llevar ruta (`https://mcp.tudominio.com/webmail`) para convivir con otras herramientas en el mismo dominio; en cPanel pon esa misma ruta en *Application URL* |
 | `PORT` | Puerto local (por defecto `3000`) |
 | `BRAND_NAME` | Nombre que aparece en la página |
+| `THEME` | `dark` para la versión oscura de la página (por defecto sigue al sistema) |
+| `ACCENT_COLOR` | Color de marca de botones y enlaces, en hexadecimal (`#FFE600`) |
+| `FONT_CSS_URL` | Hoja de estilos de una tipografía (p. ej. Google Fonts) |
+| `NAV_SCRIPT_URL` | Script de tu web que dibuja el menú y el pie, para que la página se vea como parte de tu sitio. Ese script corre en la página donde se escribe la contraseña: usa solo uno tuyo |
+| `HUB_URL` | Enlace «Explorar más conectores» hacia tu página de herramientas |
 
 Cómo está protegido:
 

@@ -1,6 +1,39 @@
 // Página para que cualquier persona cree su URL personal de conexión.
 const BRAND = process.env.BRAND_NAME || 'Level Up Peru';
 
+// Personalización opcional para integrar la página en la web de quien la aloja.
+const esc = (s) => String(s).replace(/[&<>"'`$\\]/g, (c) => `&#${c.charCodeAt(0)};`);
+const httpUrl = (v) => (/^https?:\/\/[^\s"'<>]+$/.test(v || '') ? v : '');
+const DARK = process.env.THEME === 'dark';
+const ACCENT = /^#[0-9a-fA-F]{6}$/.test(process.env.ACCENT_COLOR || '') ? process.env.ACCENT_COLOR : '';
+const NAV_SCRIPT = httpUrl(process.env.NAV_SCRIPT_URL); // script que dibuja el menú y el pie del sitio
+const HUB_URL = httpUrl(process.env.HUB_URL); // página con el resto de conectores
+const FONT_CSS = httpUrl(process.env.FONT_CSS_URL); // p. ej. una hoja de Google Fonts
+const FONT_FAMILY = FONT_CSS
+  ? decodeURIComponent((FONT_CSS.match(/family=([^:&]+)/) || [])[1] || '').replace(/\+/g, ' ').replace(/[^\w ]/g, '')
+  : '';
+
+// Texto negro o blanco sobre el color de acento, según su luminosidad.
+function onAccent(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#000' : '#fff';
+}
+
+function themeCss() {
+  let css = '';
+  if (DARK) {
+    css +=
+      ':root{--bg:#080808;--card:#111;--text:#e8e8e8;--muted:#888;--line:rgba(255,255,255,.12);--ok:#5fd39a;--err:#ff8a80;--accent:#6ea8ff;--field:#0b0b0b}' +
+      'form,.result{border-radius:20px;box-shadow:8px 8px 24px rgba(0,0,0,.6),-4px -4px 14px rgba(255,255,255,.03),inset 0 1px 0 rgba(255,255,255,.04)}' +
+      'h1{font-size:clamp(1.9rem,4.5vw,2.6rem);font-weight:900;color:#fff;line-height:1.1;letter-spacing:-.03em;margin-bottom:.6rem}' +
+      'button{border-radius:50px;font-weight:700}input:focus,textarea:focus{outline:none;border-color:var(--accent)}';
+  }
+  if (ACCENT) css += `:root{--accent:${ACCENT};--on-accent:${onAccent(ACCENT)}}`;
+  if (FONT_FAMILY) css += `body,input,button{font-family:"${FONT_FAMILY}",system-ui,sans-serif}`;
+  if (NAV_SCRIPT) css += 'body{padding-top:92px}';
+  return css;
+}
+
 export function renderPage(basePath = '') {
   return `<!doctype html>
 <html lang="es">
@@ -8,9 +41,9 @@ export function renderPage(basePath = '') {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Conecta tu correo a Claude</title>
+<title>Conecta tu correo a Claude</title>${FONT_CSS ? `\n<link rel="stylesheet" href="${esc(FONT_CSS)}">` : ''}
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5b6270; --line:#d9dde3; --accent:#1f6feb; --ok:#11734b; --err:#b3261e; }
+  :root { --on-accent:#fff; --field:var(--bg); --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5b6270; --line:#d9dde3; --accent:#1f6feb; --ok:#11734b; --err:#b3261e; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#111317; --card:#1a1d23; --text:#eceef2; --muted:#9aa3b2; --line:#2e333c; --accent:#6ea8ff; --ok:#5fd39a; --err:#ff8a80; }
   }
@@ -22,10 +55,10 @@ export function renderPage(basePath = '') {
   form, .result { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
   label { display:block; font-weight:600; font-size:.9rem; margin:14px 0 4px; }
   label:first-child { margin-top:0; }
-  input[type=email], input[type=password], input[type=text] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  input[type=email], input[type=password], input[type=text] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--text); font:inherit; }
   .check { display:flex; gap:8px; align-items:center; margin-top:14px; font-weight:400; }
   small { color:var(--muted); display:block; margin-top:4px; }
-  button { margin-top:18px; width:100%; padding:12px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button { margin-top:18px; width:100%; padding:12px; border:0; border-radius:8px; background:var(--accent); color:var(--on-accent); font:inherit; font-weight:600; cursor:pointer; }
   button:disabled { opacity:.6; cursor:wait; }
   .error { color:var(--err); margin-top:12px; }
   .result { margin-top:16px; display:none; }
@@ -33,10 +66,13 @@ export function renderPage(basePath = '') {
   textarea { width:100%; height:110px; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:13px/1.4 ui-monospace, Consolas, monospace; word-break:break-all; resize:none; }
   ol { padding-left:20px; margin:12px 0 0; color:var(--muted); }
   .note { font-size:.85rem; margin-top:20px; }
-</style>
+  .hub { display:inline-flex; align-items:center; gap:.4rem; margin-bottom:18px; padding:.3rem .9rem; border:1px solid var(--line); border-radius:50px; color:var(--accent); font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; }
+  .hub:hover { border-color:var(--accent); }
+  ${themeCss()}
+</style>${NAV_SCRIPT ? `\n<script src="${esc(NAV_SCRIPT)}" defer></script>` : ''}
 </head>
 <body>
-<main>
+<main>${HUB_URL ? `\n  <a class="hub" href="${esc(HUB_URL)}">← Explorar más conectores</a>` : ''}
   <h1>Conecta tu correo a Claude</h1>
   <p>Funciona con el correo de cualquier hosting (cPanel, Plesk, DirectAdmin). Un servicio de ${BRAND}.</p>
 
