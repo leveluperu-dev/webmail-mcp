@@ -60,8 +60,27 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:520px; margin:0 auto; padding:32px 16px 48px; }
-  h1 { font-size:1.5rem; margin:0 0 4px; }
+  main { max-width:1040px; margin:0 auto; padding:32px 16px 48px; }
+  h1 { font-size:1.7rem; margin:0 0 6px; line-height:1.15; }
+  .lead { font-size:1.02rem; max-width:62ch; margin-bottom:24px; }
+  .lead b, .steps b, .trust b { color:var(--text); }
+  .cols { display:grid; gap:24px; }
+  @media (min-width:900px) { .cols { grid-template-columns:1fr 440px; gap:36px; align-items:start; } .formcol { position:sticky; top:110px; } }
+  .steps { list-style:none; padding:0; margin:0 0 20px; display:grid; gap:10px; counter-reset:s; }
+  .steps li { counter-increment:s; display:grid; grid-template-columns:34px 1fr; gap:12px; align-items:start; color:var(--muted); font-size:.93rem; }
+  .steps li::before { content:counter(s); width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:var(--on-accent); font-weight:800; }
+  .steps li b { display:block; font-size:1rem; }
+  .path { display:inline-block; margin-top:4px; padding:2px 8px; border:1px solid var(--line); border-radius:6px; color:var(--text); font-size:.85rem; }
+  .trust { border:1px solid var(--line); border-radius:12px; padding:18px 20px; background:var(--card); }
+  .trust h2 { font-size:1.05rem; margin:0 0 10px; color:var(--text); }
+  .trust ul { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+  .trust li { padding-left:26px; position:relative; color:var(--muted); font-size:.92rem; }
+  .trust li::before { content:'✓'; position:absolute; left:0; top:0; color:var(--ok); font-weight:800; }
+  .trust .fine { margin:12px 0 0; font-size:.82rem; }
+  .trust a, .note a { color:var(--accent); }
+  .jump { margin-top:-8px; }
+  @media (min-width:900px) { .jump { display:none; } }
+  form { scroll-margin-top:110px; }
   p { color:var(--muted); margin:0 0 16px; }
   form, .result { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
   label { display:block; font-weight:600; font-size:.9rem; margin:14px 0 4px; }
@@ -84,15 +103,38 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
 </head>
 <body>
 <main>${HUB_URL ? `\n  <a class="hub" href="${esc(HUB_URL)}">← Explorar más conectores</a>` : ''}
-  <h1>Conecta tu correo a Claude</h1>
-  <p>Funciona con el correo de cualquier hosting (cPanel, Plesk, DirectAdmin). Un servicio de ${BRAND}.</p>
+  <h1>Añade tu correo a Claude como conector</h1>
+  <p class="lead">Crea aquí tu enlace personal y añádelo en Claude como <b>conector personalizado</b>. Desde entonces Claude podrá leer tu correo y redactar y enviar mensajes desde tu cuenta, incluidos los planes y propuestas que prepares con él. Funciona con el correo de cualquier hosting (cPanel, Plesk, DirectAdmin).</p>
+  <a class="hub jump" href="#f">Ya lo sé, ir al formulario ↓</a>
 
+  <div class="cols">
+  <section class="info">
+    <ol class="steps">
+      <li><span><b>Crea tu enlace en esta página</b>Escribe tu correo y su contraseña. Comprobamos que el buzón responda y te damos un enlace único.</span></li>
+      <li><span><b>Añádelo en Claude</b>No se pega en el chat: va en los ajustes.<br><span class="path">Configuración → Conectores → Añadir conector personalizado</span></span></li>
+      <li><span><b>Pídele lo que necesites</b>«¿Qué correos sin leer tengo?» · «Arma la propuesta para Ana y envíasela» · «Déjame un borrador de respuesta».</span></li>
+    </ol>
+
+    <div class="trust">
+      <h2>Antes de escribir tu contraseña</h2>
+      <ul>
+        <li><b>Por qué la pedimos.</b> Claude entra a tu buzón igual que Outlook o el correo de tu celular: con tu correo y tu contraseña. El correo de hosting no ofrece otra forma de acceso.</li>
+        <li><b>No hay base de datos.</b> No guardamos tu contraseña ni tus correos: la contraseña queda cifrada (AES-256) dentro de tu enlace y solo se usa mientras Claude consulta el buzón.</li>
+        <li><b>Tú decides el alcance.</b> Puedes crear el enlace en <b>solo lectura</b>, y anularlo cuando quieras cambiando la contraseña de tu correo.</li>
+        <li><b>Puedes comprobarlo.</b> El código es abierto y gratuito: <a href="${REPO_URL}" target="_blank" rel="noopener">revísalo en GitHub</a>. Si prefieres que nada pase por nuestro servidor, instálalo en tu propio equipo.</li>
+      </ul>
+      <p class="fine">Lo que sí pasa por nuestro servidor: tus correos, solo mientras Claude los consulta. Servicio operado por ${esc(BRAND)}.</p>
+    </div>
+  </section>
+
+  <section class="formcol">
   <form id="f">
     <label for="email">Tu correo</label>
     <input id="email" type="email" required autocomplete="username" placeholder="tu@tudominio.com">
 
     <label for="password">Contraseña del correo</label>
     <input id="password" type="password" required autocomplete="current-password">
+    <small>La misma con la que entras a tu webmail. No se guarda: queda cifrada dentro de tu enlace.</small>
 
     <label for="host">Servidor de correo (opcional)</label>
     <input id="host" type="text" placeholder="mail.tudominio.com">
@@ -100,23 +142,25 @@ ${INDEXABLE ? `<meta name="robots" content="index,follow">${CANONICAL ? `\n<link
 
     <label class="check"><input id="readOnly" type="checkbox"> Solo lectura (Claude no podrá enviar, mover ni borrar)</label>
 
-    <button id="b" type="submit">Crear mi URL de conexión</button>
+    <button id="b" type="submit">Crear mi enlace de conexión</button>
     <div class="error" id="e" role="alert"></div>
   </form>
 
   <div class="result" id="r">
-    <h2>Tu URL está lista</h2>
-    <textarea id="u" readonly aria-label="URL de conexión"></textarea>
-    <button id="c" type="button">Copiar URL</button>
+    <h2>Tu enlace está listo</h2>
+    <textarea id="u" readonly aria-label="Enlace de conexión"></textarea>
+    <button id="c" type="button">Copiar enlace</button>
     <ol>
-      <li>En Claude abre <b>Configuración → Conectores</b>.</li>
+      <li>Abre Claude y entra a <b>Configuración → Conectores</b>.</li>
       <li>Elige <b>Añadir conector personalizado</b>.</li>
-      <li>Pega la URL y guarda.</li>
+      <li>Ponle un nombre (por ejemplo «Mi correo»), pega el enlace y guarda.</li>
+      <li>En un chat nuevo, pídele a Claude algo sobre tu correo.</li>
     </ol>
   </div>
 
-  <p class="note">Esta URL es como una llave de tu buzón: no la compartas. Tu contraseña viaja cifrada dentro de la URL y no se guarda en nuestro servidor; tus correos pasan por él solo mientras Claude los consulta. Para anular la URL, cambia la contraseña de tu correo.</p>
-  <p class="note">Este conector es gratuito y de código abierto (licencia MIT): <a href="${REPO_URL}" target="_blank" rel="noopener" style="color:var(--accent)">ver el código en GitHub</a> o instalarlo en tu propio equipo.</p>
+  <p class="note">Este enlace es como una llave de tu buzón: no lo compartas ni lo pegues en un chat. Para anularlo, cambia la contraseña de tu correo.</p>
+  </section>
+  </div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
